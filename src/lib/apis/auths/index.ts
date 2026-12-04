@@ -144,12 +144,20 @@ const postPasswordReset = async (path: string, body: object) => {
 	return data;
 };
 
-// 계정 유무와 무관하게 같은 응답이 온다: { status, expires_in, resend_after } (초 단위, 안내용)
-export const requestPasswordReset = async (email: string) =>
-	postPasswordReset('request', { email });
+// 본인을 사원번호 또는 이메일로 알린다 — 서버가 features.password_reset_identifier 로 어느 쪽인지 정한다
+type PasswordResetIdentity = { email?: string; employee_no?: string };
 
-export const confirmPasswordReset = async (email: string, code: string, newPassword: string) =>
-	postPasswordReset('confirm', { email, code, new_password: newPassword });
+// 계정 유무와 무관하게 같은 응답이 온다: { status, expires_in, resend_after } (초 단위, 안내용)
+export const requestPasswordReset = async (identity: PasswordResetIdentity) =>
+	postPasswordReset('request', identity);
+
+// 성공하면 { status, email } — email 은 로그인 아이디다 (아이디를 잊고 사원번호로 들어온 사람에게 알려 준다)
+export const confirmPasswordReset = async ({
+	code,
+	newPassword,
+	...identity
+}: PasswordResetIdentity & { code: string; newPassword: string }) =>
+	postPasswordReset('confirm', { ...identity, code, new_password: newPassword });
 
 export const ldapUserSignIn = async (user: string, password: string) => {
 	let error = null;

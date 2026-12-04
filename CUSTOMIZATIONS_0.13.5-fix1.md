@@ -1,8 +1,8 @@
-# Open WebUI 0.13.5 커스터마이징 명세 (브랜치 `0.13.5-fix1` 계열, 현행 `0.13.5-fix1.1`)
+# Open WebUI 0.13.5 커스터마이징 명세 (브랜치 `0.13.5-fix1` 계열, 현행 `0.13.5-fix1.2`)
 
 > **문서 목적**: 순정 Open WebUI **0.13.5**(태그 `v0.13.5`, 커밋 `926f826ea`) 대비 이 저장소에 적용된 **모든 커스텀 사항**과, 그것을 차기 업스트림 버전 위에 다시 얹는 절차를 기술한다.
 >
-> - **비교 기준**: `v0.13.5` ↔ 브랜치 `0.13.5-fix1.1` (이 문서 이름은 계열 첫 버전을 따르고, fix1.x 는 여기에 이어 적는다)
+> - **비교 기준**: `v0.13.5` ↔ 브랜치 `0.13.5-fix1.2` (이 문서 이름은 계열 첫 버전을 따르고, fix1.x 는 여기에 이어 적는다)
 > - **이전 기준**: `0.10.2-fix1.2` (문서 `CUSTOMIZATIONS_0.10.2-fix1.md` — 대체됨, 역사적 기록)
 > - **작성일**: 2026-11-27. 모든 내용은 `git diff v0.13.5` 및 실제 트리 기준이다.
 > - 코드 인용은 최소화했다. 각 항목의 **파일·함수 이름**으로 찾고, 라인 번호에 의존하지 말 것.
@@ -13,6 +13,7 @@
 |---|---|---|
 | `0.13.5-fix1` | 0.10.2-fix1.2 의 커스텀을 v0.13.5 로 이식. 검토 후 보완(웹소켓 단일 세션, 네이티브 세션 차단, 탭 동기화 계정 확인, 오류 은닉 추가 경로). 비밀번호 재설정(SMTP) 추가 | merge 리비전 `b2d4f6a8c0e1` |
 | `0.13.5-fix1.1` | 비밀번호 재설정 메일을 **사내 메일 API**로 발송(§2.7). SMTP 는 대안으로 유지, `SMTP_FROM_SELF` 추가 | 없음 — fix1 에서 이미지 태그만 바꿔 재기동 |
+| `0.13.5-fix1.2` | ① `DISABLE_ADMIN` 배포에서 관리자 계정을 일반 사용자로 처리(§2.3) ② 재설정을 **사원번호**로 시작해 아이디까지 찾기, 화면 개편(칸별 입력·남은 시간·업스트림 모달 모양), 변경 성공 시 요청 횟수 초기화 ③ 메일 API 로그에 사원번호, 리다이렉트 미추적(§2.7) | 없음 — 이미지 태그만 바꿔 재기동 |
 
 ---
 
@@ -28,7 +29,7 @@
 | A6 | 세션 타이머·배지·만료 모달·자동 갱신·탭 동기화·시계차 보정 | `src/routes/(app)/+layout.svelte`, `src/routes/+layout.svelte` | 업스트림 구조 변경에 맞춰 재배치 (§1.6) |
 | B1 | 외부 LLM 오류 마스킹, 연결검증 400 통일 | `routers/ollama.py`, `routers/openai.py` | **라이선스 표시 식별자는 원복** (§2.1) |
 | B2 | 업로드 확장자 메시지 은닉 | `routers/files.py` | 변화 없음 |
-| B3 | `DISABLE_ADMIN` | `env.py`, `utils/auth.py`, `main.py`, `src/routes/(app)/admin/+layout.svelte` | 변화 없음 |
+| B3 | `DISABLE_ADMIN` | `env.py`, `utils/auth.py`, `main.py`, `src/routes/(app)/admin/+layout.svelte` | **fix1.2: 관리자 계정을 인증 단계에서 일반 사용자로 낮춘다**(`restrict_admin`) — 화면·API 전체에 적용 (§2.3) |
 | B4 | 백엔드 메시지 한글화 | `constants.py` | 신규 키 4개 번역. `SERVER_CONNECTION_ERROR`는 업스트림 원문 유지 (§2.1) |
 | B5 | 비밀번호 정책 | `utils/auth.py`, `env.py`, 호출부 4곳 | 변화 없음 |
 | B6 | 기능 토글 3종 | `config.py`, `main.py`, 프런트 4곳 | 프런트 접점이 바뀜 (§3.2) |
@@ -242,6 +243,11 @@ grep -rl "localStorage\.token\|localStorage\.getItem('token')\|localStorage\.set
 
 ### 2.3 `DISABLE_ADMIN`, 비밀번호 정책, 메시지 한글화
 - `env.py`: `DISABLE_ADMIN`(기본 False), `PASSWORD_BLACKLIST`(콤마 구분).
+- **`DISABLE_ADMIN=true` 배포(사용자용 웹)에서는 관리자 계정도 일반 사용자로 다룬다** — `utils/auth.py::restrict_admin`. 관리 기능은 관리자용 웹(`DISABLE_ADMIN=false`, 같은 DB)에서만 쓴다는 운영 방식에 맞춘 것이다.
+  - 왜 필요한가: `get_admin_user`를 403으로 막고 `/admin` 화면을 돌려보내는 것만으로는 부족했다. 프런트는 `$user.role === 'admin'`만 보고 관리 버튼·메뉴·설정 탭을 띄우는데 그런 지점이 296곳(파일 101개)이고, 백엔드에도 role을 직접 비교하는 곳이 331곳 있다. 0.13.x에서 사용자 화면 안의 관리 요소(설정 창의 관리 탭 11개, 사용자 메뉴의 관리자 패널·플레이그라운드 등)가 크게 늘어 눈에 띄게 됐다.
+  - 방법: 로그인한 사용자를 만들어 내는 지점에서 role을 `'user'`로 바꾼 **사본**을 돌려준다(DB의 role은 그대로). 적용 지점은 `get_current_user`(JWT), `get_current_user_by_api_key`, `get_verified_user_by_token`(웹소켓), `get_verified_user_by_id`, `create_session_response`의 응답 `role`, `main.py`의 `/api/config`. 그래서 화면의 role 검사와 백엔드의 인라인 role 검사가 모두 이 계정을 일반 사용자로 본다. `get_admin_user`의 403은 그대로 둔다.
+  - 결과: 사용자용 웹에서 관리자 계정은 일반 사용자와 **같은 화면, 같은 권한**이다. 모델·지식·도구도 일반 사용자에게 열려 있는 것만 보인다(관리자 우회 없음). 관리자에게만 보이던 모델을 사용자용 웹에서 쓰려면 일반 사용자처럼 접근 권한을 줘야 한다.
+  - **차기 버전에서 확인할 것**: 업스트림이 로그인 사용자를 만드는 새 진입점을 추가하면 `restrict_admin`을 붙인다. `grep -n "Users.get_user_by_id\|Users.get_user_by_api_key" backend/open_webui/utils/auth.py backend/open_webui/main.py`로 확인. 프런트는 고칠 것이 없다(role이 내려오지 않으므로).
 - `utils/auth.py::get_admin_user` 최상단에서 403. `main.py::get_app_config`의 **비인증 공통 features**에 `'disable_admin'`. 프런트는 `src/routes/(app)/admin/+layout.svelte`에서 `/`로 보낸다.
 - `utils/auth.py::validate_password(password, user_data=None)`: `ENABLE_PASSWORD_VALIDATION`이 켜져 있으면 ① 8자 이상 ② 영문·숫자·특수문자 ③ 4자 연속 금지 ④ 4자 반복 금지 ⑤ 블랙리스트 ⑥ 이메일 아이디·이름 포함 금지. 호출부 4곳 모두 대상 사용자의 `email`/`name`을 넘긴다: `routers/auths.py`의 `update_password` / `signup` / `add_user`, `routers/users.py::update_user_by_id`.
 - `constants.py`: 사용자 노출 메시지를 한글로 바꾸고 **원문 영어를 바로 위 주석으로 보존**한다. 0.13.5에서 추가 번역한 키: `OAUTH_LOGIN_FAILED`, `COMPRESSED_RESPONSE`, `AUTOMATION_COUNT_REQUIRES_DTSTART`, `CALENDAR_RRULE_TOO_FREQUENT`. `WEB_SEARCH_ERROR`는 업스트림이 lambda에서 문자열로 바꿨으므로 문자열로 둔다. 커스텀 추가 키는 `PASSWORD_*` 6종.
@@ -266,7 +272,11 @@ grep -rl "localStorage\.token\|localStorage\.getItem('token')\|localStorage\.set
 - `useYn`은 `Y`와 빈 값만 유지한다(주석의 "명시적 N만 제외"와 다르다).
 
 ### 2.7 비밀번호 재설정 — 메일 인증코드 (`PASSWORD_RESET_*`, `MAIL_API_*`, `SMTP_*`)
-업스트림에는 비밀번호를 잊었을 때 쓸 기능이 없다(관리자 수정, 현재 비밀번호를 아는 본인 변경뿐). 사내 메일로 6자리 인증코드를 보내 본인 확인 후 새 비밀번호를 정하게 한다. **기본 꺼짐.**
+업스트림에는 비밀번호를 잊었을 때 쓸 기능이 없다(관리자 수정, 현재 비밀번호를 아는 본인 변경뿐). 사내 메일로 6자리 임시 비밀번호(인증코드)를 보내 본인 확인 후 새 비밀번호를 정하게 한다. **기본 꺼짐.**
+
+**사원번호 방식(메일 API를 쓸 때의 기본)**: 로그인 아이디(이메일)까지 잊은 사람을 위해 입력을 사원번호로 받는다. 사원번호 → 직원 스냅샷의 이메일 → 그 이메일의 계정 순으로 찾아 임시 비밀번호를 보내고, 확인이 끝나면 **응답으로 로그인 아이디를 알려 준다**(`{status, email}`). 사원번호에 맞는 이메일이나 계정이 없어도 화면과 응답은 "보냈습니다"로 똑같다. 아이디는 임시 비밀번호가 맞았을 때만 나간다(틀린 번호·정책 오류 응답에는 없음). `PASSWORD_RESET_IDENTIFIER`(`auto` | `employee_no` | `email`)로 고정할 수 있고, `auto`는 메일 API 방식이면 사원번호, SMTP면 이메일이다. `/api/config`의 `features.password_reset_identifier`로 화면에 알린다.
+
+용어: 화면·메일에서는 이 6자리 코드를 사용자 요청대로 **'임시 비밀번호'**라고 부른다. 로그인에는 쓸 수 없고 재설정 확인에만 쓰이며, 메일 본문에 그렇게 적는다. 코드·주석의 '인증코드'와 같은 것이다.
 
 | 구분 | 위치 | 내용 |
 |---|---|---|
@@ -275,14 +285,14 @@ grep -rl "localStorage\.token\|localStorage\.getItem('token')\|localStorage\.set
 | 등록 | `main.py` — `auths.router` 등록 바로 아래 | `include_router(..., prefix='/api/v1/auths/password')` + import 한 줄 |
 | 노출 | `main.py` — `/api/config` features의 `disable_admin` 아래 | `enable_password_reset` (로그인 화면이 쓰므로 **인증 전** 구역) |
 | 메시지 | `constants.py` | `PASSWORD_RESET_DISABLED`, `PASSWORD_RESET_INVALID_CODE` |
-| 화면 | `src/lib/components/PasswordResetModal.svelte` (신규), `src/routes/auth/+page.svelte` | 비밀번호 칸 아래 링크(로그인 모드 + 기능 켜짐일 때만), 모달 2단계 |
-| API 함수·번역 | `src/lib/apis/auths/index.ts`, ko-KR `translation.json` | `requestPasswordReset` / `confirmPasswordReset`, 번역 키 15개 |
+| 화면 | `src/lib/components/PasswordResetModal.svelte` (신규), `src/lib/components/common/CodeInput.svelte` (신규), `src/routes/auth/+page.svelte` | 비밀번호 칸 아래 링크(로그인 모드 + 기능 켜짐일 때만), 모달 2단계. 모양은 업스트림 모달(`AddConnectionModal` 등)의 머리글·라벨·입력·버튼 클래스를 그대로 따른다 — 차기 버전에서 업스트림 모달 모양이 바뀌면 같이 맞출 것 |
+| API 함수·번역 | `src/lib/apis/auths/index.ts`, ko-KR `translation.json` | `requestPasswordReset` / `confirmPasswordReset`, 번역 키 21개 |
 
 동작과 그렇게 정한 이유
 - **임시 비밀번호가 아니라 인증코드**: 임시 비밀번호는 요청 즉시 기존 비밀번호를 바꾸므로 남의 이메일만 넣어도 그 사람 로그인을 막을 수 있고, 메일에 비밀번호가 평문으로 남는다. 코드는 확인 전까지 계정을 건드리지 않는다.
-- **계정 유무를 알려 주지 않는다**: 요청 응답은 항상 같고(`{status, expires_in, resend_after}`), 메일은 응답과 분리해 백그라운드로 보낸다. 확인 단계도 비밀번호 정책을 **계정을 찾기 전에** 입력값만으로 먼저 본다(계정을 찾은 뒤에 보면 "정책 오류 = 있는 계정"으로 드러난다). 이름이 들어간 비밀번호 같은 계정 정보 기반 규칙은 코드가 맞은 뒤에 한 번 더 본다.
+- **계정 유무를 알려 주지 않는다**(사원번호 방식이면 사원번호·이메일·계정 유무 모두): 요청 응답은 항상 같고(`{status, expires_in, resend_after}`), 메일은 응답과 분리해 백그라운드로 보낸다. 확인 단계도 비밀번호 정책을 **계정을 찾기 전에** 입력값만으로 먼저 본다(계정을 찾은 뒤에 보면 "정책 오류 = 있는 계정"으로 드러난다). 이름이 들어간 비밀번호 같은 계정 정보 기반 규칙은 코드가 맞은 뒤에 한 번 더 본다.
 - **코드**: 6자리, `WEBUI_SECRET_KEY`로 HMAC한 해시만 보관, 유효 10분, 5회 틀리면 폐기, 1회용. 실패 횟수는 비교보다 먼저 올린다(동시 요청으로 한도를 넘지 못하게).
-- **한도**: 주소당 요청 15분 3회·확인 15분 10회, IP당 15분 100회, 같은 계정 재발송 간격 60초(간격 안의 요청은 응답만 같고 새 코드를 만들지 않는다). 한도는 없는 주소에도 똑같이 적용된다.
+- **한도**: 주소당 요청 15분 3회·확인 15분 10회, IP당 15분 100회, 같은 계정 재발송 간격 60초(간격 안의 요청은 응답만 같고 새 코드를 만들지 않는다). 한도는 없는 주소에도 똑같이 적용된다. **변경에 성공하면 그 주소의 요청·확인 횟수를 0으로 되돌린다**(IP 기준은 그대로). 업스트림 `RateLimiter`에 초기화 기능이 없어 `_clear_limit`이 내부 구조(`_memory_store`, `_bucket_key`)를 직접 다룬다 — 업스트림이 이 클래스를 바꾸면 여기도 확인할 것.
 - **변경은 업스트림 경로 그대로**: `Auths.update_user_password_by_id` → `session_stamp`가 바뀌어 그 계정의 기존 토큰이 HTTP·웹소켓 모두 무효. 이어서 `token_jti`를 비우고 소켓을 끊고 `AUTH_PASSWORD_CHANGED` 이벤트를 낸다. 자동 로그인은 하지 않는다.
 - **대상**: 로컬 비밀번호 계정만. OAuth 연동 계정(`user.oauth`가 있음)과 LDAP 계정(비밀번호 칸이 해시가 아님)은 제외한다 — 재설정하면 외부 인증을 우회하는 로컬 비밀번호가 생긴다. 관리자는 기본 포함, `PASSWORD_RESET_ALLOW_ADMIN=false`로 제외.
 - **코드 보관은 Redis 또는 프로세스 메모리**(업스트림 `RateLimiter`와 같은 방식). **DB 테이블·마이그레이션이 없다.** 재기동하면 발급된 코드가 사라지고(다시 요청), 워커·복제본이 여럿이면 Redis가 필요하다.
@@ -290,11 +300,13 @@ grep -rl "localStorage\.token\|localStorage\.getItem('token')\|localStorage\.set
 - **메일 API 방식(운영에서 쓰는 방식)**: `POST <MAIL_API_URL>`, UTF-8, 파라미터 `from`(보내는 사람 사원번호) · `to`(받는 사람 사원번호) · `subject` · `body`(HTML). 기본은 `application/x-www-form-urlencoded; charset=UTF-8`이고, 받는 쪽 구현에 맞춰 `MAIL_API_FORMAT`으로 `json` / `query`를 고를 수 있다. 문자셋을 헤더에 명시하지 않으면 받는 쪽이 한글을 다른 인코딩으로 풀 수 있다.
   - **사원번호는 인사 스냅샷에서 찾는다**: `utils/hr_sync.py`가 매일 만드는 `emp.json`을 계정 이메일(대소문자 무시)로 조회한다(`hr_sync._records_of` 재사용 → `useYn≠Y` 제외). 파일 수정 시각이 바뀔 때만 다시 읽는다. 그래서 **메일 API 방식은 인사 동기화가 켜져 있어야 하고**, 스냅샷에 없는 계정에는 메일이 가지 않는다(로그에 원인). 경로·필드 이름은 `MAIL_API_EMP_FILE` / `MAIL_API_EMP_EMAIL_FIELD` / `MAIL_API_EMP_NO_FIELD`로 바꿀 수 있다.
   - **보내는 사람**: `MAIL_API_FROM`이 있으면 그 사원번호, 없으면 받는 사람 본인(본인이 본인에게 보낸 메일).
-  - **성공 판정**: HTTP 2xx. "200인데 본문에 실패"를 주는 API면 `MAIL_API_SUCCESS_TEXT`로 성공 표시 문자열을 정한다. 응답 앞부분은 `Mail API accepted … body=`로 로그에 남긴다 — 폐쇄망에서 처음 연동할 때 응답 형식을 로그만으로 확인할 수 있게 하려는 것이다. 응답·예외 문구가 요청 본문을 되돌려 줄 수 있어 `redact`로 받은 값(인증코드)은 가린다.
+  - **리다이렉트는 따라가지 않는다**: 따라가면 같은 요청이 두 번 나가고(307/308), 301/302는 POST가 GET으로 바뀌어 파라미터가 사라진다. 3xx는 실패로 처리하고 넘겨받은 주소(`Location`)를 로그에 남긴다.
+  - **성공 판정**: HTTP 2xx. "200인데 본문에 실패"를 주는 API면 `MAIL_API_SUCCESS_TEXT`로 성공 표시 문자열을 정한다. 호출할 때 `Mail API request: from=… to=…`로 사원번호를, 응답 앞부분은 `Mail API accepted … body=`로 로그에 남긴다 — 폐쇄망에서 처음 연동할 때 응답 형식을 로그만으로 확인할 수 있게 하려는 것이다. 응답·예외 문구가 요청 본문을 되돌려 줄 수 있어 `redact`로 받은 값(인증코드)은 가린다.
   - API 규격(응답 형식, 인증)은 문서 없이 구두로 받은 것이라 **형식 차이를 환경변수로 흡수**하게 만들었다. 실제 API로는 확인하지 못했다.
 - **SMTP 방식**: 계정 이메일 주소로 직접 보낸다(스냅샷 불필요). 발신자는 `SMTP_FROM`, 또는 `SMTP_FROM_SELF=true`면 받는 사람 본인 주소(이때 `SMTP_FROM`이 있으면 봉투 발신자로만 쓴다). 사내 주소 사칭을 거르는 메일 서버에서는 본인 발신이 거절·격리될 수 있다.
 - **로그**: `Password reset code issued / mail sent / mail failed / wrong code / completed` 등. 코드는 어디에도 남기지 않고 주소는 가려서 남긴다. 발송 실패는 원인(접속 거부, HTTP 오류, 사원번호 없음, 릴레이 거부, 인증 실패, 인증서 오류)을 한 줄로 남긴다 — 사용자 응답은 성공과 같으므로 **메일이 안 온다는 문의는 로그로만 확인된다.**
-- 화면의 재발송 대기 표시는 브라우저 시계가 아니라 지나간 틱 수로 센다. 만료·한도 판정은 전부 서버가 한다.
+- **인증코드 입력(`CodeInput.svelte`)**: 한 칸에 숫자 하나, 가로 전체를 6등분. 입력하면 다음 칸으로 넘어가고, 붙여넣기·자동 채움으로 여러 자리가 한 번에 들어오면 칸에 나눠 담는다(전체 코드면 어느 칸에서든 첫 칸부터). 빈 칸에서 지우면 앞 칸으로, 방향키로 이동, 다 차면 새 비밀번호 칸으로 포커스를 넘긴다.
+- **남은 시간 표시**: 인증코드 유효 시간과 재발송 대기를 화면에 센다. 브라우저 시계(`Date`)가 아니라 `performance.now()`(페이지가 열린 뒤 흐른 시간)로 계산하므로 시계가 어긋나 있거나 도중에 바뀌어도 맞고, 탭이 뒤로 가 타이머가 느려져도 밀리지 않는다. 0이 되면 만료 안내만 바꾸고 제출은 막지 않는다 — 만료·한도 판정은 전부 서버가 한다. 재발송 간격 안에 같은 주소로 다시 요청한 경우에는 서버가 새 코드를 만들지 않으므로 화면도 시간을 되돌리지 않는다(서버가 실제 남은 시간을 알려 주면 계정 유무가 드러나므로 화면에서 맞춘다).
 
 알려진 한계
 - 남의 주소로 요청을 반복하면 그 주소는 15분 동안 재설정 요청이 막힌다(로그인에는 영향 없음). 메일은 15분에 최대 3통.
@@ -414,6 +426,8 @@ grep -rl "localStorage\.token\|localStorage\.getItem('token')\|localStorage\.set
 | 화면 15항목 | 운영 빌드, Playwright (밝은·어두운·좁은 화면) | 통과 — 링크 → 코드 수신 → 불일치·틀린 코드·정책 안내 → 재발송 → 변경 → 새 비밀번호 로그인. 기능이 꺼져 있으면 링크 없음 |
 | 회귀 | API 21항목, 브라우저 시계 ±180초 | 이전과 같은 결과 |
 | 메일 API 방식 29항목 (2026-12-03) | 가짜 메일 API 서버 + 직원 스냅샷을 넣은 컨테이너 | 통과 — `from`·`to`가 본인 사원번호, 파라미터 4개, form·json·query 모두 한글 정상, HTML 본문, 받은 코드로 변경 성공, 스냅샷에 없는 계정·사용 중지 직원은 호출 없음(로그에 원인), 고정 발신 사원번호, 추가 헤더, HTTP 500·"200+실패"·접속 거부 처리, 응답에 되돌아온 코드 가림, 발송 방식 선택 |
+| 사원번호 방식·화면 개편 (2026-12-04) | 메일 API 방식 컨테이너 + 가짜 메일 API, 이메일 방식 컨테이너 + 가짜 SMTP | 사원번호 방식 API 38항목 통과 — 없는 사원번호·사용 중지 직원·계정 없는 직원 모두 같은 응답에 발송 없음, 맞는 임시 비밀번호일 때만 로그인 아이디 반환, 요청 한도. 화면 10항목 통과 — 없는 사원번호와 있는 사원번호의 안내 문구 동일, 완료 화면에 아이디 표시 후 그 아이디로 로그인. 이메일 방식 API 38항목·화면 25항목(칸 입력, 붙여넣기, 카운트다운, 요청 횟수 초기화)과 시계 어긋남·만료 4항목 통과. 메일 API 리다이렉트는 1회 호출 후 실패 처리 확인 |
+| `DISABLE_ADMIN`에서 관리자 계정 낮추기 (2026-12-04) | PostgreSQL 하나를 같이 보는 사용자용 웹(`DISABLE_ADMIN=true`)과 관리자용 웹, Playwright로 화면의 버튼·메뉴·설정 탭을 수집해 비교 | 사용자용 웹에서 관리자 계정의 사용자 메뉴·첫 화면·설정 창·워크스페이스가 일반 계정과 동일, `/admin` 직접 접근 불가, 막힌 API 호출 0건. 같은 계정이 관리자용 웹에서는 관리자 패널·플레이그라운드와 설정 탭 11개가 그대로 보임. API: 로그인 응답 role=user, 관리 API 403, `/api/config`·모델 목록이 일반 계정과 동일. 웹소켓 접속 정상, 기존 인증 검사 17항목 통과 |
 | SMTP 방식 재확인 (2026-12-03) | 위 API 38항목을 고친 발송부로 다시 | 통과 |
 
 실제 사내 메일 API·메일 서버로의 발송은 확인하지 못했다(운영 적용 가이드 7장의 시험 명령으로 확인).

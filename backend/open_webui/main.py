@@ -230,6 +230,7 @@ from open_webui.utils.auth import (
     create_admin_user,
     decode_token,
     get_admin_user,
+    restrict_admin,
     get_http_authorization_cred,
     get_license_data,
     get_verified_user,
@@ -2452,7 +2453,8 @@ async def get_app_config(request: Request):
         if data is not None and 'id' in data:
             try:
                 if await is_valid_token(data, request.app.state.redis):
-                    user = await Users.get_user_by_id(data['id'])
+                    # DISABLE_ADMIN 배포에서는 관리자도 일반 사용자용 설정만 받는다
+                    user = restrict_admin(await Users.get_user_by_id(data['id']))
             except HTTPException as e:
                 # A deleted or deactivated account gets the public config
                 if e.status_code != status.HTTP_401_UNAUTHORIZED:
@@ -2578,6 +2580,8 @@ async def get_app_config(request: Request):
             'disable_admin': DISABLE_ADMIN,
             # 로그인 화면이 '비밀번호를 잊으셨나요?' 링크를 띄울지 결정하므로 인증 전에도 내려 준다
             'enable_password_reset': password_reset.is_enabled(),
+            # 재설정 화면이 무엇을 입력받을지: 'employee_no'(사원번호) | 'email'
+            'password_reset_identifier': password_reset.identifier_mode(),
             **(
                 {'websocket_heartbeat_interval': WEBSOCKET_HEARTBEAT_INTERVAL}
                 if WEBSOCKET_HEARTBEAT_INTERVAL is not None

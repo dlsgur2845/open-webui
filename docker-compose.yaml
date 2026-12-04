@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: ax/open-webui:0.13.5-fix1.1-AppleSilicon
+    image: ax/open-webui:0.13.5-fix1.2-AppleSilicon
     container_name: open-webui
     volumes:
       - open-webui:/app/backend/data
@@ -32,10 +32,12 @@ services:
       # 설정 항목은 backend/open_webui/routers/password_reset.py, utils/mailer.py 상단 참조.
       - 'PASSWORD_RESET_ENABLED=false'
       # 메일 API 방식: 받는 사람을 사원번호로 지정한다 → 인사 동기화(HR_SYNC_*)가 만든 직원 스냅샷이 필요하다.
+      # 이 방식에서는 재설정 화면도 사원번호를 입력받는다(아이디를 잊은 사람도 쓸 수 있게).
       # - 'MAIL_API_URL='             # 메일 API 주소 (있으면 이 방식을 쓴다)
       # - 'MAIL_API_FORMAT=form'      # form | json | query
       # - 'MAIL_API_FROM='            # 보내는 사람 사원번호 (비우면 받는 사람 본인)
       # - 'MAIL_API_SUCCESS_TEXT='    # 응답 본문에 이 문자열이 있어야 성공으로 본다 (비우면 HTTP 2xx 면 성공)
+      # - 'MAIL_API_EMP_FILE='        # 직원 스냅샷 파일 경로 (비우면 <HR_SYNC_DIR>/emp.json)
       # SMTP 방식: 메일 API 주소가 없을 때만 쓴다.
       # - 'SMTP_HOST='                # 메일 서버 주소
       # - 'SMTP_PORT=25'              # 비우면 SMTP_SECURITY 에 따라 25 / 587 / 465

@@ -108,7 +108,7 @@ if MAIL_API_FORMAT not in ('form', 'json', 'query'):
 
 # 직원 스냅샷은 하루 한 번 바뀌는 파일이라, 수정 시각이 바뀔 때만 다시 읽는다
 _emp_lock = threading.Lock()
-_emp_cache: dict = {'path': None, 'mtime': None, 'index': {}}
+_emp_cache: dict = {'path': None, 'mtime': None, 'index': {}, 'by_no': {}}
 
 
 def _emp_file() -> Path:
@@ -120,8 +120,8 @@ def _emp_file() -> Path:
     return Path(HR_SYNC_DIR) / EMP_FILENAME
 
 
-def _employee_no(email: str) -> str:
-    """계정 이메일 → 사원번호. 찾지 못하면 MailError."""
+def _emp_indexes() -> tuple[dict, dict]:
+    """직원 스냅샷 → (이메일 → 사원번호, 사원번호 → 이메일). 파일이 바뀔 때만 다시 읽는다. 못 읽으면 MailError."""
     from open_webui.utils.hr_sync import _records_of
 
     path = _emp_file()
@@ -136,19 +136,29 @@ def _employee_no(email: str) -> str:
                 records = _records_of(json.loads(path.read_text(encoding='utf-8')))
             except (OSError, ValueError) as e:
                 raise MailError(f'직원 스냅샷을 읽지 못했다: {path} ({type(e).__name__})')
-            index = {}
+            by_email, by_no = {}, {}
             for record in records:
-                key = str(record.get(MAIL_API_EMP_EMAIL_FIELD) or '').strip().lower()
+                email = str(record.get(MAIL_API_EMP_EMAIL_FIELD) or '').strip()
                 number = str(record.get(MAIL_API_EMP_NO_FIELD) or '').strip()
-                if key and number:
-                    index.setdefault(key, number)
-            _emp_cache.update({'path': str(path), 'mtime': mtime, 'index': index})
-            log.info('Mail API: 직원 스냅샷을 읽었다 (%d명, %s)', len(index), path)
-        number = _emp_cache['index'].get(email.strip().lower())
+                if email and number:
+                    by_email.setdefault(email.lower(), number)
+                    by_no.setdefault(number.lower(), email)
+            _emp_cache.update({'path': str(path), 'mtime': mtime, 'index': by_email, 'by_no': by_no})
+            log.info('Mail API: 직원 스냅샷을 읽었다 (%d명, %s)', len(by_email), path)
+        return _emp_cache['index'], _emp_cache['by_no']
 
+
+def _employee_no(email: str) -> str:
+    """계정 이메일 → 사원번호. 찾지 못하면 MailError."""
+    number = _emp_indexes()[0].get(email.strip().lower())
     if not number:
         raise MailError('직원 스냅샷에서 이 계정의 사원번호를 찾지 못했다 (이메일이 인사 정보와 다르거나 아직 반영 전)')
     return number
+
+
+def employee_email(number: str) -> str | None:
+    """사원번호 → 인사 정보의 이메일. 없으면 None. 스냅샷을 못 읽으면 MailError."""
+    return _emp_indexes()[1].get(number.strip().lower())
 
 
 def _redact(text: str, secrets: Sequence[str]) -> str:
@@ -167,11 +177,17 @@ def _send_api_sync(to: str, subject: str, text: str, html: str | None, redact: S
         # 본문은 HTML 이다. 따로 받은 HTML 이 없으면 일반 문장을 줄바꿈만 살려 HTML 로 바꾼다
         'body': html or html_lib.escape(text).replace('\n', '<br>\n'),
     }
+    # 어느 사원번호로 나갔는지 로그만으로 확인할 수 있게 남긴다 ("메일이 안 온다"는 문의의 첫 확인 지점)
+    who = f"from={params['from']} to={params['to']}"
+    log.info('Mail API request: %s format=%s', who, MAIL_API_FORMAT)
+
     headers = {}
     if MAIL_API_HEADER_NAME:
         headers[MAIL_API_HEADER_NAME] = MAIL_API_HEADER_VALUE
 
-    options = {'headers': headers, 'timeout': MAIL_API_TIMEOUT, 'verify': REQUESTS_VERIFY}
+    # 리다이렉트는 따라가지 않는다. 따라가면 같은 요청이 두 번 나가고(307/308), 301/302 는 POST 가 GET 으로
+    # 바뀌어 파라미터가 사라진다. 넘겨받은 주소를 로그에 남겨 MAIL_API_URL 을 고치게 한다.
+    options = {'headers': headers, 'timeout': MAIL_API_TIMEOUT, 'verify': REQUESTS_VERIFY, 'allow_redirects': False}
     if MAIL_API_FORMAT == 'json':
         headers['Content-Type'] = 'application/json; charset=UTF-8'
         options['data'] = json.dumps(params, ensure_ascii=False).encode('utf-8')
@@ -186,15 +202,20 @@ def _send_api_sync(to: str, subject: str, text: str, html: str | None, redact: S
         response = requests.post(MAIL_API_URL, **options)
     except requests.RequestException as e:
         # requests 의 예외 문구에는 호출 주소(query 방식이면 본문까지)가 들어가므로 가려서 올린다
-        raise MailError(f'메일 API 호출 실패: {type(e).__name__}: {_redact(str(e), redact)[:300]}') from None
+        raise MailError(f'메일 API 호출 실패 ({who}): {type(e).__name__}: {_redact(str(e), redact)[:300]}') from None
     # 응답 본문은 운영자가 처음 연동할 때 봐야 하므로 앞부분만 남긴다. 본문을 되돌려 주는 API 일 수 있어
     # 호출한 쪽이 넘긴 값(인증코드 등)은 가린다.
     snippet = _redact(' '.join((response.text or '').split())[:300], redact)
+    if 300 <= response.status_code < 400:
+        raise MailError(
+            f"메일 API 가 다른 주소로 넘겼다 (HTTP {response.status_code}, Location={response.headers.get('Location', '')}) "
+            f'— MAIL_API_URL 을 그 주소로 바꿀 것 ({who})'
+        )
     if not response.ok:
-        raise MailError(f'메일 API 가 HTTP {response.status_code} 을 돌려줬다: {snippet}')
+        raise MailError(f'메일 API 가 HTTP {response.status_code} 을 돌려줬다 ({who}): {snippet}')
     if MAIL_API_SUCCESS_TEXT and MAIL_API_SUCCESS_TEXT not in (response.text or ''):
-        raise MailError(f'메일 API 응답에 성공 표시({MAIL_API_SUCCESS_TEXT})가 없다: {snippet}')
-    log.info('Mail API accepted: status=%s body=%s', response.status_code, snippet)
+        raise MailError(f'메일 API 응답에 성공 표시({MAIL_API_SUCCESS_TEXT})가 없다 ({who}): {snippet}')
+    log.info('Mail API accepted: %s status=%s body=%s', who, response.status_code, snippet)
 
 
 ####################

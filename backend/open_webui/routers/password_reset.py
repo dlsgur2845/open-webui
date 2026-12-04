@@ -1,5 +1,9 @@
 """
-비밀번호 재설정 — 메일로 받은 인증코드로 본인 확인 후 새 비밀번호를 정한다.
+비밀번호 재설정 — 메일로 받은 임시 비밀번호(6자리 인증코드)로 본인 확인 후 새 비밀번호를 정한다.
+
+본인은 사원번호 또는 이메일로 알린다(identifier_mode). 사원번호 방식은 로그인 아이디(이메일)를 잊은 사람도
+쓸 수 있고, 변경이 끝나면 응답으로 아이디를 알려 준다. 화면과 메일에서는 이 코드를 '임시 비밀번호'라고 부르지만
+로그인에는 쓸 수 없고 재설정 확인에만 쓴다.
 
 흐름
     1) POST /api/v1/auths/password/reset/request  {email}
@@ -31,8 +35,10 @@ Environment:
     PASSWORD_RESET_CODE_TTL         – 인증코드 유효 시간 초 (기본 600)
     PASSWORD_RESET_MAX_ATTEMPTS     – 코드 하나당 허용하는 입력 실패 횟수 (기본 5). 넘으면 코드 폐기
     PASSWORD_RESET_RESEND_INTERVAL  – 같은 계정에 코드를 다시 보내기까지의 최소 간격 초 (기본 60)
-    PASSWORD_RESET_REQUEST_LIMIT    – 이메일 주소 하나당 15분 동안 받을 수 있는 요청 수 (기본 3)
+    PASSWORD_RESET_REQUEST_LIMIT    – 이메일 주소 하나당 15분 동안 받을 수 있는 요청 수 (기본 3). 변경에 성공하면 0 으로 되돌린다
     PASSWORD_RESET_ALLOW_ADMIN      – 관리자 계정도 재설정 허용 (기본 true)
+    PASSWORD_RESET_IDENTIFIER       – 본인을 무엇으로 입력받나: auto(기본) | employee_no | email.
+                                      auto 는 메일 API 방식이면 사원번호, 아니면 이메일이다
     메일 발송 설정(MAIL_API_* 또는 SMTP_*)은 utils/mailer.py 참조. 메일 API 방식은 받는 사람을
     사원번호로 지정하므로, 인사 스냅샷에서 사원번호를 찾을 수 없는 계정에는 메일이 가지 않는다.
 """
@@ -84,6 +90,7 @@ PASSWORD_RESET_MAX_ATTEMPTS = _int_env('PASSWORD_RESET_MAX_ATTEMPTS', 5, minimum
 PASSWORD_RESET_RESEND_INTERVAL = _int_env('PASSWORD_RESET_RESEND_INTERVAL', 60)
 PASSWORD_RESET_REQUEST_LIMIT = _int_env('PASSWORD_RESET_REQUEST_LIMIT', 3, minimum=1)
 PASSWORD_RESET_ALLOW_ADMIN = os.getenv('PASSWORD_RESET_ALLOW_ADMIN', 'true').lower() == 'true'
+PASSWORD_RESET_IDENTIFIER = os.getenv('PASSWORD_RESET_IDENTIFIER', 'auto').strip().lower() or 'auto'
 
 CODE_LENGTH = 6
 LIMIT_WINDOW = 15 * 60
@@ -108,6 +115,39 @@ def is_enabled() -> bool:
         # 신뢰 헤더 인증은 비밀번호를 프록시가 관리한다
         and not WEBUI_AUTH_TRUSTED_EMAIL_HEADER
     )
+
+
+def identifier_mode() -> str:
+    """본인을 무엇으로 입력받는지: 'employee_no' | 'email' (/api/config 의 features 로도 노출된다).
+
+    사원번호 방식은 로그인 아이디(이메일)를 잊은 사람도 쓸 수 있다. 사원번호로 직원 스냅샷에서 이메일을 찾고,
+    그 이메일의 계정에 임시 비밀번호를 보낸 뒤, 확인이 끝나면 아이디를 알려 준다. 스냅샷이 있어야 하므로
+    기본(auto)은 메일 API 방식일 때만 사원번호다.
+    """
+    if PASSWORD_RESET_IDENTIFIER in ('employee_no', 'email'):
+        return PASSWORD_RESET_IDENTIFIER
+    return 'employee_no' if mailer.transport() == 'api' else 'email'
+
+
+def _identify(email: str | None, employee_no: str | None) -> tuple[str, str]:
+    """입력값 → (한도·로그에 쓰는 식별자, 계정을 찾을 이메일). 이메일을 구하지 못하면 빈 문자열."""
+    if identifier_mode() == 'employee_no':
+        number = (employee_no or '').strip()[:64]
+        if not number:
+            return '', ''
+        try:
+            found = mailer.employee_email(number) or ''
+        except Exception as e:
+            log.error('Password reset: 사원번호로 이메일을 찾지 못했다 cause=%s: %s', type(e).__name__, e)
+            found = ''
+        return number.lower(), found.strip().lower()
+    address = (email or '').strip().lower()[:254]
+    return address, address
+
+
+def _log_id(identifier: str) -> str:
+    """로그에 남길 식별자. 사원번호는 그대로, 이메일은 앞부분만."""
+    return identifier if identifier_mode() == 'employee_no' else _mask_email(identifier)
 
 
 ####################
@@ -220,14 +260,17 @@ async def _find_eligible_account(email: str, db: AsyncSession):
 
 async def _send_code_mail(user_id: str, email: str, code: str) -> None:
     minutes = max(1, round(PASSWORD_RESET_CODE_TTL / 60))
-    subject = f'[{WEBUI_NAME}] 비밀번호 재설정 인증코드'
-    usage = f'이 코드는 {minutes}분 동안 유효합니다. 비밀번호 재설정 화면에 입력해 주세요.'
-    notice = '본인이 요청하지 않았다면 이 메일을 무시하셔도 됩니다. 코드를 입력하기 전에는 비밀번호가 바뀌지 않습니다.'
-    text = f'비밀번호 재설정 인증코드: {code}\n\n{usage}\n\n{notice}\n'
+    subject = f'[{WEBUI_NAME}] 임시 비밀번호 안내'
+    usage = (
+        f'{minutes}분 안에 비밀번호 재설정 화면에 입력하고 새 비밀번호를 정해 주세요. '
+        '이 번호로는 로그인할 수 없습니다.'
+    )
+    notice = '본인이 요청하지 않았다면 이 메일을 무시하셔도 됩니다. 임시 비밀번호를 입력하기 전에는 비밀번호가 바뀌지 않습니다.'
+    text = f'임시 비밀번호: {code}\n\n{usage}\n\n{notice}\n'
     # 메일 API 는 HTML 본문을 받는다. 메일 프로그램마다 지원 범위가 달라 인라인 스타일만 쓴다
     html = (
         '<div style="font-family:\'Malgun Gothic\',\'Apple SD Gothic Neo\',sans-serif;font-size:14px;line-height:1.7;color:#222">'
-        '<p style="margin:0 0 8px">비밀번호 재설정 인증코드입니다.</p>'
+        '<p style="margin:0 0 8px">비밀번호 재설정에 쓸 임시 비밀번호입니다.</p>'
         f'<p style="margin:0 0 16px;font-size:26px;font-weight:bold;letter-spacing:6px">{code}</p>'
         f'<p style="margin:0 0 8px">{usage}</p>'
         f'<p style="margin:0;color:#777">{notice}</p>'
@@ -249,11 +292,14 @@ router = APIRouter()
 
 
 class PasswordResetRequestForm(BaseModel):
-    email: str
+    # identifier_mode() 에 따라 둘 중 하나만 쓴다
+    email: str | None = None
+    employee_no: str | None = None
 
 
 class PasswordResetConfirmForm(BaseModel):
-    email: str
+    email: str | None = None
+    employee_no: str | None = None
     code: str
     new_password: str
 
@@ -263,12 +309,24 @@ def _require_enabled():
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.PASSWORD_RESET_DISABLED)
 
 
-async def _check_limits(request: Request, limiter: RateLimiter, email: str):
+async def _clear_limit(limiter: RateLimiter, redis, key: str) -> None:
+    """한도 계수를 지운다. 업스트림 RateLimiter 에는 초기화 기능이 없어(파일을 고치지 않으려고) 내부 구조를 직접 다룬다."""
+    for counts in limiter._memory_store.values():
+        counts.pop(key, None)
+    if redis is not None:
+        try:
+            now = limiter._current_bucket()
+            await redis.delete(*[limiter._bucket_key(key, now - i) for i in range(limiter.num_buckets + 1)])
+        except Exception:
+            log.exception('Password reset: Redis 한도 초기화 실패')
+
+
+async def _check_limits(request: Request, limiter: RateLimiter, identifier: str):
     redis = request.app.state.redis
     # 두 한도를 모두 세고 나서 판정한다 (한쪽이 걸려도 다른 쪽 계수는 올라가야 한다)
     by_ip = await ip_limiter.is_limited(redis, f'password_reset:ip:{_client_ip(request)}')
-    by_email = await limiter.is_limited(redis, f'password_reset:email:{email}')
-    if by_ip or by_email:
+    by_id = await limiter.is_limited(redis, f'password_reset:id:{identifier}')
+    if by_ip or by_id:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, detail=ERROR_MESSAGES.RATE_LIMIT_EXCEEDED)
 
 
@@ -279,10 +337,10 @@ async def request_password_reset(
     db: AsyncSession = Depends(get_async_session),
 ):
     _require_enabled()
-    email = form_data.email.strip().lower()[:254]
-    await _check_limits(request, request_limiter, email)
+    identifier, email = _identify(form_data.email, form_data.employee_no)
+    await _check_limits(request, request_limiter, identifier)
 
-    # 계정 유무와 무관하게 같은 응답을 돌려준다
+    # 계정 유무와 무관하게 같은 응답을 돌려준다 (사원번호에 맞는 이메일·계정이 없어도 같다)
     response = {
         'status': True,
         'expires_in': PASSWORD_RESET_CODE_TTL,
@@ -291,7 +349,9 @@ async def request_password_reset(
 
     account = await _find_eligible_account(email, db) if email else None
     if not account:
-        log.info('Password reset requested for unknown or ineligible account: %s ip=%s', _mask_email(email), _client_ip(request))
+        log.info(
+            'Password reset requested for unknown or ineligible account: id=%s ip=%s', _log_id(identifier), _client_ip(request)
+        )
         return response
     user, _ = account
 
@@ -309,7 +369,7 @@ async def request_password_reset(
         user.id,
         {'hash': _hash_code(user.id, code), 'expires_at': now + PASSWORD_RESET_CODE_TTL, 'created_at': now},
     )
-    log.info('Password reset code issued: user=%s ip=%s', user.id, _client_ip(request))
+    log.info('Password reset code issued: user=%s id=%s ip=%s', user.id, _log_id(identifier), _client_ip(request))
 
     # 발송은 응답과 분리한다 — 메일 서버 응답 시간으로 계정 유무가 드러나지 않게
     task = asyncio.create_task(_send_code_mail(user.id, user.email, code))
@@ -318,15 +378,15 @@ async def request_password_reset(
     return response
 
 
-@router.post('/reset/confirm', response_model=bool)
+@router.post('/reset/confirm')
 async def confirm_password_reset(
     request: Request,
     form_data: PasswordResetConfirmForm,
     db: AsyncSession = Depends(get_async_session),
 ):
     _require_enabled()
-    email = form_data.email.strip().lower()[:254]
-    await _check_limits(request, confirm_limiter, email)
+    identifier, email = _identify(form_data.email, form_data.employee_no)
+    await _check_limits(request, confirm_limiter, identifier)
 
     invalid = HTTPException(status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.PASSWORD_RESET_INVALID_CODE)
     redis = request.app.state.redis
@@ -336,7 +396,9 @@ async def confirm_password_reset(
     # 나오면 있는 계정, 코드 오류가 나오면 없는 계정"으로 계정 유무가 드러난다. 코드를 소모하기
     # 전이라 정책에 걸려도 같은 코드로 다시 시도할 수 있다.
     try:
-        validate_password(form_data.new_password, {'email': email})
+        # 이메일로 입력받는 방식이면 그 주소의 아이디 부분이 비밀번호에 들었는지도 여기서 본다.
+        # 사원번호 방식은 찾아낸 이메일을 쓰면 계정 유무가 드러나므로 일반 규칙만 본다.
+        validate_password(form_data.new_password, {'email': email} if identifier_mode() == 'email' else None)
     except Exception as e:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(e))
 
@@ -396,5 +458,10 @@ async def confirm_password_reset(
         subject_id=user.id,
         subject_type='user',
     )
-    log.info('Password reset completed: user=%s ip=%s', user.id, _client_ip(request))
-    return True
+    # 본인 확인이 끝났으므로 이 주소의 요청·확인 횟수를 처음으로 되돌린다
+    # (바꾼 직후 다시 잊어도 15분을 기다리지 않게). IP 기준 한도는 여러 사람이 같이 쓰므로 그대로 둔다.
+    for limiter in (request_limiter, confirm_limiter):
+        await _clear_limit(limiter, redis, f'password_reset:id:{identifier}')
+    log.info('Password reset completed: user=%s id=%s ip=%s', user.id, _log_id(identifier), _client_ip(request))
+    # 본인 확인이 끝났으므로 로그인 아이디를 알려 준다 (아이디를 잊고 사원번호로 들어온 사람을 위해)
+    return {'status': True, 'email': user.email}

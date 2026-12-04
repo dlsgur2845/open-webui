@@ -458,7 +458,9 @@
 														showPasswordReset = true;
 													}}
 												>
-													{$i18n.t('Forgot your password?')}
+													{$config?.features?.password_reset_identifier === 'employee_no'
+														? $i18n.t('Forgot your ID or password?')
+														: $i18n.t('Forgot your password?')}
 												</button>
 											</div>
 										{/if}

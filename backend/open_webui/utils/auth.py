@@ -512,7 +512,7 @@ async def get_current_user(
                     detail='Invalid token',
                 )
 
-            user = await Users.get_user_by_id(data['id'])
+            user = restrict_admin(await Users.get_user_by_id(data['id']))
             if user is None:
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,
@@ -569,7 +569,7 @@ async def get_current_user(
 
 async def get_current_user_by_api_key(request, api_key: str):
     # Each function call manages its own short-lived session internally
-    user = await Users.get_user_by_api_key(api_key)
+    user = restrict_admin(await Users.get_user_by_api_key(api_key))
 
     if user is None:
         raise HTTPException(
@@ -643,7 +643,7 @@ async def get_verified_user_by_token(token: str, redis=None):
     if decoded is None or 'id' not in decoded or not await is_valid_token(decoded, redis):
         return None
 
-    user = await Users.get_user_by_id(decoded['id'])
+    user = restrict_admin(await Users.get_user_by_id(decoded['id']))
     if user is None or user.role not in VERIFIED_USER_ROLES:
         return None
 
@@ -654,7 +654,7 @@ async def get_verified_user_by_id(user_id: str | None):
     if not user_id:
         return None
 
-    user = await Users.get_user_by_id(user_id)
+    user = restrict_admin(await Users.get_user_by_id(user_id))
     if user is None or user.role not in VERIFIED_USER_ROLES:
         return None
 
@@ -681,6 +681,23 @@ async def get_optional_verified_user_from_request(request: Request):
         return await get_verified_user_by_token(token, getattr(request.app.state, 'redis', None))
     except HTTPException:
         return None
+
+
+def restrict_admin(user):
+    """DISABLE_ADMIN 배포(사용자용 웹)에서는 관리자 계정도 일반 사용자로 다룬다.
+
+    관리 기능은 관리자용 웹(DISABLE_ADMIN=false)에서만 쓰게 하려는 것이다. get_admin_user 를 막는 것만으로는
+    부족하다 — 화면은 계정의 role 이 admin 인지만 보고 관리 버튼을 띄우고(수백 곳), 백엔드에도 role 을 직접
+    비교하는 지점이 많다. 그래서 인증 단계에서 role 을 'user' 로 낮춘 사본을 돌려주어, 화면과 API 양쪽이 이
+    계정을 일반 사용자로 보게 한다. DB 의 role 은 건드리지 않는다(관리자용 웹에서는 그대로 관리자다).
+
+    로그인한 사용자를 만들어 내는 지점마다 불러야 한다: get_current_user(JWT·API 키), get_verified_user_by_token
+    (웹소켓), get_verified_user_by_id, create_session_response 의 응답, main.py 의 /api/config.
+    업스트림이 새 진입점을 만들면 여기에 추가할 것.
+    """
+    if DISABLE_ADMIN and user is not None and user.role == 'admin':
+        return user.model_copy(update={'role': 'user'})
+    return user
 
 
 def get_admin_user(user=Depends(get_current_user)):
@@ -833,7 +850,8 @@ async def create_session_response(
         'id': user.id,
         'email': user.email,
         'name': user.name,
-        'role': user.role,
+        # 화면은 이 값으로 관리 메뉴를 띄울지 정한다 — DISABLE_ADMIN 배포에서는 관리자도 'user' 로 내려 준다
+        'role': restrict_admin(user).role,
         'profile_image_url': f'/api/v1/users/{user.id}/profile/image',
         'permissions': await get_permissions(user.id, await Config.get('user.permissions'), db=db),
         # 응답 생성 시점의 서버 시간 — 프런트가 clockSkew 보정에 사용한다.
