@@ -10,6 +10,8 @@
 	export let ariaLabel = '';
 	export let disabled = false;
 	export let required = false;
+	// 방금 넣은 값이 틀렸음을 테두리 색으로 알린다
+	export let invalid = false;
 	// 마지막 칸까지 채워졌을 때 호출 — 다음 입력란으로 포커스를 넘기는 데 쓴다
 	export let onComplete: (code: string) => void = () => {};
 
@@ -120,7 +122,7 @@
 </script>
 
 <div
-	class="grid gap-1.5"
+	class="grid gap-2"
 	style="grid-template-columns: repeat({length}, minmax(0, 1fr));"
 	role="group"
 	aria-label={ariaLabel}
@@ -129,12 +131,17 @@
 		<input
 			bind:this={inputs[index]}
 			id="{id}-{index}"
-			class="h-10 w-full min-w-0 rounded-lg border border-base-200 bg-transparent text-center text-base text-base-900 outline-hidden transition-colors focus:border-base-500 disabled:opacity-50 dark:border-base-800 dark:text-base-0 dark:focus:border-base-400"
+			class="h-14 w-full min-w-0 rounded-2xl border bg-transparent text-center text-2xl font-normal text-base-900 tabular-nums outline-hidden transition-colors disabled:opacity-50 dark:text-base-0 {invalid
+				? 'border-red-400 dark:border-red-500/70'
+				: digit
+					? 'border-base-400 dark:border-base-500'
+					: 'border-base-200 dark:border-base-800'} focus:border-base-900 dark:focus:border-base-100"
 			type="text"
 			inputmode="numeric"
 			pattern="[0-9]*"
 			autocomplete={index === 0 ? 'one-time-code' : 'off'}
 			aria-label="{ariaLabel} {index + 1}/{length}"
+			aria-invalid={invalid}
 			value={digit}
 			{disabled}
 			{required}

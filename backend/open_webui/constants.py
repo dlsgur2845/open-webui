@@ -171,6 +171,8 @@ class ERROR_MESSAGES(str, Enum):
     PASSWORD_REPETITIVE = '비밀번호에 4자 이상의 반복된 문자나 숫자를 사용할 수 없습니다 (예: 1111, aaaa).'
     PASSWORD_CONTAINS_ACCOUNT_INFO = '비밀번호에 이메일 아이디나 이름을 포함할 수 없습니다.'
     PASSWORD_COMMON = '비밀번호로 사용할 수 없는 쉬운 문자열이 포함되어 있습니다.'
+    SSO_LOGIN_FAILED = 'SSO 인증에 실패했습니다.'
+    SSO_ACCOUNT_NOT_FOUND = '등록된 계정이 없습니다. 회원가입 후 이용해 주세요.'
     PASSWORD_RESET_DISABLED = '비밀번호 재설정 기능을 사용할 수 없습니다. 관리자에게 문의하세요.'
     PASSWORD_RESET_INVALID_CODE = '임시 비밀번호가 올바르지 않거나 만료되었습니다. 다시 받아 주세요.'
 

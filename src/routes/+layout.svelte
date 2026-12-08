@@ -1112,6 +1112,17 @@
 		};
 		window.addEventListener('beforeunload', beforeUnloadHandler);
 
+		// 서버가 리다이렉트로 로그인시킨 경우(SSO 자동 로그인·OAuth) 새 토큰은 `token` 쿠키에 실려 /auth 로 온다.
+		// 이 탭에 예전 토큰이 남아 있으면 그것부터 검사하다가 만료 처리(clearExpiredSession)가 새 쿠키까지
+		// 지워 버려, 방금 로그인했는데도 로그아웃된 채 남는다. 그래서 /auth 에서는 쿠키의 토큰을 먼저 쓴다.
+		// (스크립트가 읽을 수 있는 token 쿠키는 그 흐름에서만 생긴다. 일반 로그인·연장의 쿠키는 HttpOnly 다.)
+		if (window.location.pathname === '/auth' && sessionStorage.token) {
+			const cookieToken = document.cookie.match(/(?:^|; )token=([^;]*)/)?.[1];
+			if (cookieToken && decodeURIComponent(cookieToken) !== sessionStorage.token) {
+				sessionStorage.token = decodeURIComponent(cookieToken);
+			}
+		}
+
 		const token = sessionStorage.token;
 		const sessionUserRequest = token ? getSessionUser(token) : null;
 		// The app is drawn once settings are in, so they load beside the config and translations.

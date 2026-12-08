@@ -31,7 +31,7 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import OnBoarding from '$lib/components/OnBoarding.svelte';
 	import SensitiveInput from '$lib/components/common/SensitiveInput.svelte';
-	import PasswordResetModal from '$lib/components/PasswordResetModal.svelte';
+	import PasswordReset from '$lib/components/auth/PasswordReset.svelte';
 	import { redirect } from '@sveltejs/kit';
 
 	const i18n = getContext('i18n');
@@ -45,7 +45,7 @@
 	let name = '';
 	let email = '';
 	let password = '';
-	// 비밀번호 재설정(메일 인증코드) 모달 — 서버가 features.enable_password_reset 을 켰을 때만 링크가 보인다
+	// 아이디·비밀번호 찾기 화면 — 서버가 features.enable_password_reset 을 켰을 때만 링크가 보인다
 	let showPasswordReset = false;
 	let confirmPassword = '';
 
@@ -199,7 +199,8 @@
 
 		const error = $page.url.searchParams.get('error');
 		if (error) {
-			toast.error(error);
+			// SSO 안내(등록된 계정 없음 등)를 읽을 시간이 필요해 기본(4초)보다 길게 띄운다
+			toast.error(error, { duration: 10000 });
 		}
 
 		if ($page.url.searchParams.has('mfa')) {
@@ -269,15 +270,6 @@
 	}}
 />
 
-<PasswordResetModal
-	bind:show={showPasswordReset}
-	{email}
-	onDone={(address) => {
-		email = address;
-		password = '';
-	}}
-/>
-
 <div class="w-full h-dvh text-white relative" id="auth-page">
 	<div id="main-content" tabindex="-1" class="sr-only left-0 top-0"></div>
 	<div class="w-full h-full absolute top-0 left-0 bg-base-0 dark:bg-base-1000"></div>
@@ -298,6 +290,27 @@
 							onCancel={() => {
 								mfaChallenge = null;
 								window.location.href = '/auth?state=logout&form=signin';
+							}}
+						/>
+					</div>
+				{:else if showPasswordReset}
+					<!-- 아이디·비밀번호 찾기: 로그인 폼 자리에 단계별로 보여 준다 (MFA 확인 화면과 같은 방식) -->
+					<div class="my-auto mx-auto w-full sm:max-w-md shrink-0">
+						<PasswordReset
+							{email}
+							onCancel={(address) => {
+								if (address) {
+									email = address;
+								}
+								showPasswordReset = false;
+							}}
+							onDone={(address) => {
+								email = address;
+								password = '';
+								showPasswordReset = false;
+								toast.success(
+									$i18n.t('Your password has been changed. Please sign in with your new password.')
+								);
 							}}
 						/>
 					</div>

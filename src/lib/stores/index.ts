@@ -520,6 +520,9 @@ type Config = {
 		enable_webpage_attachment?: boolean;
 		enable_user_personal_info?: boolean;
 		disable_admin?: boolean;
+		enable_password_reset?: boolean;
+		password_reset_identifier?: 'employee_no' | 'email';
+		password_reset_mail_name?: string;
 	};
 	oauth: {
 		providers: {

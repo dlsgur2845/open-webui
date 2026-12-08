@@ -870,6 +870,15 @@ app.include_router(auths.router, prefix='/api/v1/auths', tags=['auths'])
 from open_webui.routers import password_reset
 
 app.include_router(password_reset.router, prefix='/api/v1/auths/password', tags=['auths'])
+# 사내 SSO 자동 로그인: GET /login?empno=…&k=… (기본 꺼짐: SSO_ENABLED + SSO_URL)
+# 꺼져 있으면 경로를 등록하지 않는다. 켰는데 SSO_URL 이 없으면 import 단계에서 기동이 멈춘다.
+from open_webui.utils import sso_client
+
+sso_client.require_config()
+if sso_client.SSO_ENABLED:
+    from open_webui.routers import sso
+
+    app.include_router(sso.router, tags=['auths'])
 app.include_router(mfa.router, prefix='/api/v1/auths/mfa', tags=['auths'])
 app.include_router(users.router, prefix='/api/v1/users', tags=['users'])
 
@@ -2582,6 +2591,8 @@ async def get_app_config(request: Request):
             'enable_password_reset': password_reset.is_enabled(),
             # 재설정 화면이 무엇을 입력받을지: 'employee_no'(사원번호) | 'email'
             'password_reset_identifier': password_reset.identifier_mode(),
+            # 재설정 화면 안내에 쓰는 메일 이름 (비어 있으면 화면이 기본 표현을 쓴다)
+            'password_reset_mail_name': password_reset.PASSWORD_RESET_MAIL_NAME,
             **(
                 {'websocket_heartbeat_interval': WEBSOCKET_HEARTBEAT_INTERVAL}
                 if WEBSOCKET_HEARTBEAT_INTERVAL is not None

@@ -9,7 +9,9 @@
     1) POST /api/v1/auths/password/reset/request  {email}
        계정이 있든 없든 같은 응답을 준다(계정 존재 여부를 알려 주지 않는다). 대상 계정이면
        6자리 코드를 만들어 해시만 보관하고 메일로 보낸다. 이 단계에서는 계정에 아무 변화가 없다.
-    2) POST /api/v1/auths/password/reset/confirm  {email, code, new_password}
+    2) POST /api/v1/auths/password/reset/verify   {email 또는 employee_no, code}
+       코드만 먼저 확인한다. 맞으면 로그인 아이디를 돌려준다(코드는 소모하지 않는다).
+    3) POST /api/v1/auths/password/reset/confirm  {email 또는 employee_no, code, new_password}
        코드와 비밀번호 정책(utils/auth.py::validate_password)을 확인한 뒤 비밀번호를 바꾼다.
        업스트림의 비밀번호 변경과 같은 경로라 그 계정의 기존 세션은 전부 무효가 된다.
        자동 로그인은 하지 않는다.
@@ -37,6 +39,7 @@ Environment:
     PASSWORD_RESET_RESEND_INTERVAL  – 같은 계정에 코드를 다시 보내기까지의 최소 간격 초 (기본 60)
     PASSWORD_RESET_REQUEST_LIMIT    – 이메일 주소 하나당 15분 동안 받을 수 있는 요청 수 (기본 3). 변경에 성공하면 0 으로 되돌린다
     PASSWORD_RESET_ALLOW_ADMIN      – 관리자 계정도 재설정 허용 (기본 true)
+    PASSWORD_RESET_MAIL_NAME        – 화면 안내에 쓰는 메일 이름 (비우면 '사내 메일'). 예: "<이름>로 임시 비밀번호를 보냈습니다"
     PASSWORD_RESET_IDENTIFIER       – 본인을 무엇으로 입력받나: auto(기본) | employee_no | email.
                                       auto 는 메일 API 방식이면 사원번호, 아니면 이메일이다
     메일 발송 설정(MAIL_API_* 또는 SMTP_*)은 utils/mailer.py 참조. 메일 API 방식은 받는 사람을
@@ -91,6 +94,8 @@ PASSWORD_RESET_RESEND_INTERVAL = _int_env('PASSWORD_RESET_RESEND_INTERVAL', 60)
 PASSWORD_RESET_REQUEST_LIMIT = _int_env('PASSWORD_RESET_REQUEST_LIMIT', 3, minimum=1)
 PASSWORD_RESET_ALLOW_ADMIN = os.getenv('PASSWORD_RESET_ALLOW_ADMIN', 'true').lower() == 'true'
 PASSWORD_RESET_IDENTIFIER = os.getenv('PASSWORD_RESET_IDENTIFIER', 'auto').strip().lower() or 'auto'
+# 화면 안내에 쓰는 메일 이름. 사내 메일 시스템의 이름은 저장소에 적지 않고 배포 compose 에서만 넣는다
+PASSWORD_RESET_MAIL_NAME = os.getenv('PASSWORD_RESET_MAIL_NAME', '').strip()[:40]
 
 CODE_LENGTH = 6
 LIMIT_WINDOW = 15 * 60
@@ -212,6 +217,17 @@ class _CodeStore:
         entry['attempts'] = entry.get('attempts', 0) + 1
         return entry['attempts']
 
+    async def clear_attempts(self, redis, user_id: str) -> None:
+        """맞는 코드를 넣었으면 실패 횟수를 0 으로 되돌린다 (확인 → 비밀번호 설정 두 단계에서 같은 코드를 다시 쓴다)."""
+        if redis is not None:
+            try:
+                await redis.delete(f'{self._key(user_id)}:attempts')
+            except Exception:
+                log.exception('Password reset: Redis 갱신 실패')
+        entry = self._memory.get(user_id)
+        if entry is not None:
+            entry['attempts'] = 0
+
     async def delete(self, redis, user_id: str) -> None:
         if redis is not None:
             try:
@@ -297,6 +313,12 @@ class PasswordResetRequestForm(BaseModel):
     employee_no: str | None = None
 
 
+class PasswordResetVerifyForm(BaseModel):
+    email: str | None = None
+    employee_no: str | None = None
+    code: str
+
+
 class PasswordResetConfirmForm(BaseModel):
     email: str | None = None
     employee_no: str | None = None
@@ -378,6 +400,63 @@ async def request_password_reset(
     return response
 
 
+def _invalid_code() -> HTTPException:
+    return HTTPException(status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.PASSWORD_RESET_INVALID_CODE)
+
+
+async def _check_code(request: Request, email: str, code: str, db: AsyncSession):
+    """코드가 맞으면 (user, auth, entry). 계정이 없든, 발급된 코드가 없든, 틀렸든 같은 오류를 낸다."""
+    redis = request.app.state.redis
+    account = await _find_eligible_account(email, db) if email else None
+    if not account:
+        raise _invalid_code()
+    user, auth = account
+
+    entry = await code_store.get(redis, user.id)
+    if not entry:
+        raise _invalid_code()
+
+    attempts = await code_store.add_attempt(redis, user.id)
+    if attempts > PASSWORD_RESET_MAX_ATTEMPTS:
+        await code_store.delete(redis, user.id)
+        log.warning('Password reset code discarded after too many attempts: user=%s ip=%s', user.id, _client_ip(request))
+        raise _invalid_code()
+
+    if not hmac.compare_digest(entry['hash'], _hash_code(user.id, code.strip())):
+        log.warning(
+            'Password reset wrong code: user=%s attempt=%s/%s ip=%s',
+            user.id,
+            attempts,
+            PASSWORD_RESET_MAX_ATTEMPTS,
+            _client_ip(request),
+        )
+        raise _invalid_code()
+
+    # 맞혔으면 실패 횟수를 되돌린다 — 확인 단계에서 맞힌 뒤 비밀번호 설정 단계에서 같은 코드를 다시 보내기 때문
+    await code_store.clear_attempts(redis, user.id)
+    return user, auth, entry
+
+
+@router.post('/reset/verify')
+async def verify_password_reset(
+    request: Request,
+    form_data: PasswordResetVerifyForm,
+    db: AsyncSession = Depends(get_async_session),
+):
+    """임시 비밀번호만 먼저 확인한다. 맞으면 로그인 아이디를 알려 주고, 화면은 그때 새 비밀번호 입력란을 보여 준다.
+
+    코드는 소모하지 않는다(비밀번호를 바꿀 때 /reset/confirm 이 같은 코드를 다시 확인하고 그때 지운다).
+    아이디만 잊은 사람은 여기서 아이디를 보고 돌아가도 된다.
+    """
+    _require_enabled()
+    identifier, email = _identify(form_data.email, form_data.employee_no)
+    await _check_limits(request, confirm_limiter, identifier)
+
+    user, _, entry = await _check_code(request, email, form_data.code, db)
+    log.info('Password reset code verified: user=%s id=%s ip=%s', user.id, _log_id(identifier), _client_ip(request))
+    return {'status': True, 'email': user.email, 'expires_in': max(0, entry['expires_at'] - int(time.time()))}
+
+
 @router.post('/reset/confirm')
 async def confirm_password_reset(
     request: Request,
@@ -388,9 +467,8 @@ async def confirm_password_reset(
     identifier, email = _identify(form_data.email, form_data.employee_no)
     await _check_limits(request, confirm_limiter, identifier)
 
-    invalid = HTTPException(status.HTTP_400_BAD_REQUEST, detail=ERROR_MESSAGES.PASSWORD_RESET_INVALID_CODE)
+    invalid = _invalid_code()
     redis = request.app.state.redis
-    code = form_data.code.strip()
 
     # 비밀번호 정책은 계정을 찾기 전에, 입력값만으로 먼저 본다. 계정을 찾은 뒤에 보면 "정책 오류가
     # 나오면 있는 계정, 코드 오류가 나오면 없는 계정"으로 계정 유무가 드러난다. 코드를 소모하기
@@ -402,30 +480,7 @@ async def confirm_password_reset(
     except Exception as e:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(e))
 
-    account = await _find_eligible_account(email, db) if email else None
-    if not account:
-        raise invalid
-    user, auth = account
-
-    entry = await code_store.get(redis, user.id)
-    if not entry:
-        raise invalid
-
-    attempts = await code_store.add_attempt(redis, user.id)
-    if attempts > PASSWORD_RESET_MAX_ATTEMPTS:
-        await code_store.delete(redis, user.id)
-        log.warning('Password reset code discarded after too many attempts: user=%s ip=%s', user.id, _client_ip(request))
-        raise invalid
-
-    if not hmac.compare_digest(entry['hash'], _hash_code(user.id, code)):
-        log.warning(
-            'Password reset wrong code: user=%s attempt=%s/%s ip=%s',
-            user.id,
-            attempts,
-            PASSWORD_RESET_MAX_ATTEMPTS,
-            _client_ip(request),
-        )
-        raise invalid
+    user, auth, _ = await _check_code(request, email, form_data.code, db)
 
     # 코드가 맞았으니 본인이다. 이름이 들어간 비밀번호 같은 계정 정보 기반 규칙은 여기서 본다
     # (코드는 아직 지우지 않았으므로 비밀번호만 고쳐 다시 보내면 된다).

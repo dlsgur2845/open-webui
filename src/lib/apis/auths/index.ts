@@ -151,6 +151,12 @@ type PasswordResetIdentity = { email?: string; employee_no?: string };
 export const requestPasswordReset = async (identity: PasswordResetIdentity) =>
 	postPasswordReset('request', identity);
 
+// 임시 비밀번호만 먼저 확인한다. 맞으면 { status, email, expires_in } — 코드는 소모되지 않는다
+export const verifyPasswordReset = async ({
+	code,
+	...identity
+}: PasswordResetIdentity & { code: string }) => postPasswordReset('verify', { ...identity, code });
+
 // 성공하면 { status, email } — email 은 로그인 아이디다 (아이디를 잊고 사원번호로 들어온 사람에게 알려 준다)
 export const confirmPasswordReset = async ({
 	code,

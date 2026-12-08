@@ -1,8 +1,8 @@
-# Open WebUI 0.13.5 커스터마이징 명세 (브랜치 `0.13.5-fix1` 계열, 현행 `0.13.5-fix1.2`)
+# Open WebUI 0.13.5 커스터마이징 명세 (브랜치 `0.13.5-fix1` 계열, 현행 `0.13.5-fix1.3`)
 
 > **문서 목적**: 순정 Open WebUI **0.13.5**(태그 `v0.13.5`, 커밋 `926f826ea`) 대비 이 저장소에 적용된 **모든 커스텀 사항**과, 그것을 차기 업스트림 버전 위에 다시 얹는 절차를 기술한다.
 >
-> - **비교 기준**: `v0.13.5` ↔ 브랜치 `0.13.5-fix1.2` (이 문서 이름은 계열 첫 버전을 따르고, fix1.x 는 여기에 이어 적는다)
+> - **비교 기준**: `v0.13.5` ↔ 브랜치 `0.13.5-fix1.3` (이 문서 이름은 계열 첫 버전을 따르고, fix1.x 는 여기에 이어 적는다)
 > - **이전 기준**: `0.10.2-fix1.2` (문서 `CUSTOMIZATIONS_0.10.2-fix1.md` — 대체됨, 역사적 기록)
 > - **작성일**: 2026-11-27. 모든 내용은 `git diff v0.13.5` 및 실제 트리 기준이다.
 > - 코드 인용은 최소화했다. 각 항목의 **파일·함수 이름**으로 찾고, 라인 번호에 의존하지 말 것.
@@ -14,6 +14,7 @@
 | `0.13.5-fix1` | 0.10.2-fix1.2 의 커스텀을 v0.13.5 로 이식. 검토 후 보완(웹소켓 단일 세션, 네이티브 세션 차단, 탭 동기화 계정 확인, 오류 은닉 추가 경로). 비밀번호 재설정(SMTP) 추가 | merge 리비전 `b2d4f6a8c0e1` |
 | `0.13.5-fix1.1` | 비밀번호 재설정 메일을 **사내 메일 API**로 발송(§2.7). SMTP 는 대안으로 유지, `SMTP_FROM_SELF` 추가 | 없음 — fix1 에서 이미지 태그만 바꿔 재기동 |
 | `0.13.5-fix1.2` | ① `DISABLE_ADMIN` 배포에서 관리자 계정을 일반 사용자로 처리(§2.3) ② 재설정을 **사원번호**로 시작해 아이디까지 찾기, 화면 개편(칸별 입력·남은 시간·업스트림 모달 모양), 변경 성공 시 요청 횟수 초기화 ③ 메일 API 로그에 사원번호, 리다이렉트 미추적(§2.7) | 없음 — 이미지 태그만 바꿔 재기동 |
+| `0.13.5-fix1.3` | ① **사내 SSO 자동 로그인** `GET /login`(§2.8, 기본 꺼짐) ② 아이디·비밀번호 찾기를 팝업에서 로그인 화면 안의 단계로 개편, 임시 비밀번호 확인 단계(`/reset/verify`) 추가 — 맞으면 아이디를 보여 주고 새 비밀번호를 받는다 ③ 화면에 나오는 메일 이름을 `PASSWORD_RESET_MAIL_NAME`으로 설정(§2.7) | 없음 — 이미지 태그만 바꿔 재기동 |
 
 ---
 
@@ -37,7 +38,8 @@
 | B8 | Tika 로깅·에러 처리 | `retrieval/loaders/main.py` | 엔드포인트는 업스트림 로직 유지(Tika 4 분기 포함) |
 | B9 | 인사·조직 일일 동기화 | `utils/hr_sync.py`, `main.py` | 파일 그대로. 태스크 핸들을 `app.state`에 보관 |
 | B10 | 기동 시 alembic 실행, 구 포크 stamp 교정 | `backend/start.sh`, `migrations/env.py` | 변화 없음 |
-| B11 | 비밀번호 재설정(메일 인증코드) | `routers/password_reset.py`, `utils/mailer.py`, `main.py`, `PasswordResetModal.svelte`, `src/routes/auth/+page.svelte` | **0.13.5-fix1에서 새로 만든 기능**(이식 아님). 기본 꺼짐 (§2.7) |
+| B11 | 비밀번호 재설정(메일 인증코드) | `routers/password_reset.py`, `utils/mailer.py`, `main.py`, `components/auth/PasswordReset.svelte`, `components/common/CodeInput.svelte`, `src/routes/auth/+page.svelte` | **0.13.5-fix1에서 새로 만든 기능**(이식 아님). 기본 꺼짐 (§2.7) |
+| B12 | 사내 SSO 자동 로그인 (`GET /login`) | `utils/sso_client.py`, `routers/sso.py`, `main.py`, `test/test_sso_client.py`, `src/routes/+layout.svelte` | **새로 만든 기능**. 기본 꺼짐 (§2.8) |
 | C1 | 이용 동의 모달, 변경 내역 자동 팝업 제거 | `AgreementModal.svelte`, `static/agreement.md`, `Modal.svelte` | 변경 내역 모달 컴포넌트는 유지 (§3.1) |
 | C2 | 오류 문구 일반화 | `Error.svelte`, `apis/files`, `MessageInput.svelte`, `Account.svelte`, ko-KR 번역 | 새 마크업에 맞춰 재작성 |
 | D1 | 비루트 이미지, 파싱 의존성 | `Dockerfile` | 변화 없음 (4지점) |
@@ -276,17 +278,19 @@ grep -rl "localStorage\.token\|localStorage\.getItem('token')\|localStorage\.set
 
 **사원번호 방식(메일 API를 쓸 때의 기본)**: 로그인 아이디(이메일)까지 잊은 사람을 위해 입력을 사원번호로 받는다. 사원번호 → 직원 스냅샷의 이메일 → 그 이메일의 계정 순으로 찾아 임시 비밀번호를 보내고, 확인이 끝나면 **응답으로 로그인 아이디를 알려 준다**(`{status, email}`). 사원번호에 맞는 이메일이나 계정이 없어도 화면과 응답은 "보냈습니다"로 똑같다. 아이디는 임시 비밀번호가 맞았을 때만 나간다(틀린 번호·정책 오류 응답에는 없음). `PASSWORD_RESET_IDENTIFIER`(`auto` | `employee_no` | `email`)로 고정할 수 있고, `auto`는 메일 API 방식이면 사원번호, SMTP면 이메일이다. `/api/config`의 `features.password_reset_identifier`로 화면에 알린다.
 
+안내 문구의 메일 이름은 `PASSWORD_RESET_MAIL_NAME`으로 정한다(`features.password_reset_mail_name`으로 화면에 전달, 비우면 번역 키 `work email` = '사내 메일'). 사내 메일 시스템의 이름을 화면에 쓰되 저장소에는 남기지 않기 위한 것이다. 뒤에 붙는 조사(로/으로)는 화면이 받침을 보고 붙인다.
+
 용어: 화면·메일에서는 이 6자리 코드를 사용자 요청대로 **'임시 비밀번호'**라고 부른다. 로그인에는 쓸 수 없고 재설정 확인에만 쓰이며, 메일 본문에 그렇게 적는다. 코드·주석의 '인증코드'와 같은 것이다.
 
 | 구분 | 위치 | 내용 |
 |---|---|---|
 | 발송부 | `utils/mailer.py` (신규) | `send_mail(계정 이메일, 제목, 본문, html=, redact=)` 하나. `MAIL_API_URL`이 있으면 **사내 메일 API**(HTTP POST, `requests`), 없고 `SMTP_HOST`가 있으면 SMTP(표준 `smtplib`). 새 의존성 없음 |
-| API | `routers/password_reset.py` (신규) | `POST /api/v1/auths/password/reset/request`, `.../confirm`. 설정·코드 보관·대상 판정이 모두 이 파일에 있다 |
+| API | `routers/password_reset.py` (신규) | `POST /api/v1/auths/password/reset/request` → `.../verify` → `.../confirm`. 설정·코드 보관·대상 판정이 모두 이 파일에 있다 |
 | 등록 | `main.py` — `auths.router` 등록 바로 아래 | `include_router(..., prefix='/api/v1/auths/password')` + import 한 줄 |
 | 노출 | `main.py` — `/api/config` features의 `disable_admin` 아래 | `enable_password_reset` (로그인 화면이 쓰므로 **인증 전** 구역) |
 | 메시지 | `constants.py` | `PASSWORD_RESET_DISABLED`, `PASSWORD_RESET_INVALID_CODE` |
-| 화면 | `src/lib/components/PasswordResetModal.svelte` (신규), `src/lib/components/common/CodeInput.svelte` (신규), `src/routes/auth/+page.svelte` | 비밀번호 칸 아래 링크(로그인 모드 + 기능 켜짐일 때만), 모달 2단계. 모양은 업스트림 모달(`AddConnectionModal` 등)의 머리글·라벨·입력·버튼 클래스를 그대로 따른다 — 차기 버전에서 업스트림 모달 모양이 바뀌면 같이 맞출 것 |
-| API 함수·번역 | `src/lib/apis/auths/index.ts`, ko-KR `translation.json` | `requestPasswordReset` / `confirmPasswordReset`, 번역 키 21개 |
+| 화면 | `src/lib/components/auth/PasswordReset.svelte` (신규), `src/lib/components/common/CodeInput.svelte` (신규), `src/routes/auth/+page.svelte` | 로그인 화면의 비밀번호 칸 아래 링크(로그인 모드 + 기능 켜짐일 때만). 누르면 **로그인 폼 자리에** 단계별 화면이 나온다 — `+page.svelte`의 `{#if mfaChallenge} … {:else if pendingApproval}` 사슬에 `{:else if showPasswordReset}` 한 갈래를 끼웠다. 모양(제목·안내·라벨·알약 버튼·아래 링크 줄)은 업스트림 `MfaChallenge.svelte`의 클래스를 그대로 쓴다 — 차기 버전에서 그 화면이 바뀌면 같이 맞출 것 |
+| API 함수·번역 | `src/lib/apis/auths/index.ts`, ko-KR `translation.json` | `requestPasswordReset` / `confirmPasswordReset`, 번역 키 24개 |
 
 동작과 그렇게 정한 이유
 - **임시 비밀번호가 아니라 인증코드**: 임시 비밀번호는 요청 즉시 기존 비밀번호를 바꾸므로 남의 이메일만 넣어도 그 사람 로그인을 막을 수 있고, 메일에 비밀번호가 평문으로 남는다. 코드는 확인 전까지 계정을 건드리지 않는다.
@@ -305,12 +309,54 @@ grep -rl "localStorage\.token\|localStorage\.getItem('token')\|localStorage\.set
   - API 규격(응답 형식, 인증)은 문서 없이 구두로 받은 것이라 **형식 차이를 환경변수로 흡수**하게 만들었다. 실제 API로는 확인하지 못했다.
 - **SMTP 방식**: 계정 이메일 주소로 직접 보낸다(스냅샷 불필요). 발신자는 `SMTP_FROM`, 또는 `SMTP_FROM_SELF=true`면 받는 사람 본인 주소(이때 `SMTP_FROM`이 있으면 봉투 발신자로만 쓴다). 사내 주소 사칭을 거르는 메일 서버에서는 본인 발신이 거절·격리될 수 있다.
 - **로그**: `Password reset code issued / mail sent / mail failed / wrong code / completed` 등. 코드는 어디에도 남기지 않고 주소는 가려서 남긴다. 발송 실패는 원인(접속 거부, HTTP 오류, 사원번호 없음, 릴레이 거부, 인증 실패, 인증서 오류)을 한 줄로 남긴다 — 사용자 응답은 성공과 같으므로 **메일이 안 온다는 문의는 로그로만 확인된다.**
+- **세 단계**: ① 사원번호(또는 이메일) → ② 임시 비밀번호 6자리 → ③ 로그인 아이디 표시 + 새 비밀번호. ②에서 6자리가 차면 버튼을 누르지 않아도 `/reset/verify`로 확인하고, 맞을 때만 ③으로 넘어가 아이디(응답의 `email`)를 보여 준다. `/reset/verify`는 코드를 소모하지 않고(`/reset/confirm`이 같은 코드를 다시 확인한 뒤 지운다) 맞히면 실패 횟수를 0으로 되돌린다 — 그러지 않으면 확인·변경 두 번의 검사가 5회 한도를 깎는다. 아이디만 잊은 사람은 ③에서 "로그인으로 돌아가기"를 누르면 비밀번호를 바꾸지 않고 아이디만 채워서 돌아간다. 오류는 토스트가 아니라 화면 안(`role="alert"`)에 표시한다.
 - **인증코드 입력(`CodeInput.svelte`)**: 한 칸에 숫자 하나, 가로 전체를 6등분. 입력하면 다음 칸으로 넘어가고, 붙여넣기·자동 채움으로 여러 자리가 한 번에 들어오면 칸에 나눠 담는다(전체 코드면 어느 칸에서든 첫 칸부터). 빈 칸에서 지우면 앞 칸으로, 방향키로 이동, 다 차면 새 비밀번호 칸으로 포커스를 넘긴다.
 - **남은 시간 표시**: 인증코드 유효 시간과 재발송 대기를 화면에 센다. 브라우저 시계(`Date`)가 아니라 `performance.now()`(페이지가 열린 뒤 흐른 시간)로 계산하므로 시계가 어긋나 있거나 도중에 바뀌어도 맞고, 탭이 뒤로 가 타이머가 느려져도 밀리지 않는다. 0이 되면 만료 안내만 바꾸고 제출은 막지 않는다 — 만료·한도 판정은 전부 서버가 한다. 재발송 간격 안에 같은 주소로 다시 요청한 경우에는 서버가 새 코드를 만들지 않으므로 화면도 시간을 되돌리지 않는다(서버가 실제 남은 시간을 알려 주면 계정 유무가 드러나므로 화면에서 맞춘다).
 
 알려진 한계
 - 남의 주소로 요청을 반복하면 그 주소는 15분 동안 재설정 요청이 막힌다(로그인에는 영향 없음). 메일은 15분에 최대 3통.
 - 메일 API 방식에서는 계정 이메일이 인사 정보의 이메일과 같아야 한다. 다르거나 스냅샷에 없으면 이 기능으로 복구할 수 없다(관리자가 사용자 관리에서 바꿔 준다).
+
+### 2.8 사내 SSO 자동 로그인 — `GET /login?empno=…&k=…` (`SSO_*`)
+외부 시스템(사내 포털)이 사용자를 이 주소로 보내면, 서버가 SSO 서버에 확인한 뒤 그 사람의 계정으로 로그인시킨다. **기본 꺼짐.** 상대 시스템의 규격(암호화 방식, 응답 형식)에 맞춘 것이라 **규격을 임의로 고치면 안 되는** 부분이 많다.
+
+| 구분 | 위치 | 내용 |
+|---|---|---|
+| 암호화·호출·판정 | `utils/sso_client.py` (신규) | 날짜 키 → instCode, `encrypt` / `decrypt`(받은 참조 구현 그대로), SSO 호출, XML 파싱, `judge_return`. open_webui 의 다른 모듈을 import 하지 않는다 |
+| 진입점 | `routers/sso.py` (신규) | `GET /login` — 파라미터 검사, PC IP 추출, SSO 확인, 사번 → 계정, 세션 발급, 리다이렉트. 접근 로그의 `k` 가리기 |
+| 등록 | `main.py` — `password_reset.router` 등록 바로 아래 | `sso_client.require_config()` 후 `SSO_ENABLED`일 때만 `include_router(sso.router)` (접두사 없음 = `/login`) |
+| 메시지 | `constants.py` | `SSO_LOGIN_FAILED`, `SSO_ACCOUNT_NOT_FOUND` |
+| 단위 테스트 | `test/test_sso_client.py` (신규) | 31개. `python3 backend/open_webui/test/test_sso_client.py` (이미지 안에서도 같은 경로) |
+| 화면 | `src/routes/+layout.svelte` — 세션 사용자를 읽기 직전 | `/auth`로 들어왔을 때 탭에 남은 토큰보다 `token` 쿠키의 토큰을 먼저 쓴다 (아래 "화면 쪽 수정") |
+
+흐름
+1. `empno`, `k`가 없으면 400. ASCII가 아니거나 너무 길어도 400(암호화가 한 글자 = 한 바이트를 전제로 한다).
+2. 사용자 PC의 IP: `X-Forwarded-For`의 첫 값, 없으면 접속 주소. 주소 형식이 아니면 SSO를 부르지 않고 실패한다.
+3. `instCode`를 **한 번** 만들어 `empno` · `k` · `empip`를 암호화하고 `GET {SSO_URL}?isencrypt=Y&empno=…&k=…&empip=…`.
+4. 응답 XML의 `<return>`을 **같은 `instCode`** 로 복호화해 정확히 `"True"`일 때만 성공. `<msg>`는 로그 참고용.
+5. 성공하면 사번 → 직원 스냅샷의 이메일(`mailer.employee_email`, 비밀번호 찾기와 같은 조회) → 그 이메일의 계정. 스냅샷에 사번이 없거나 계정이 없으면 **만들지 않고** `/auth?error=등록된 계정이 없습니다. 회원가입 후 이용해 주세요.`로 보낸다 — 로그인 화면이 그대로 나오므로 거기서 가입하면 된다. SSO 가 본인임을 확인한 뒤에만 이 문구가 나가므로(확인에 실패하면 아래 7의 문구) 남의 사번으로 계정 유무를 알아낼 수는 없다.
+6. 세션은 `create_signin_response(source='sso')`로 발급한다 — 업스트림 경로 그대로라 단일 세션(JTI)·MFA·로그인 이벤트가 똑같이 적용된다. 화면에 넘기는 방식도 OAuth 콜백(`utils/oauth.py::handle_callback`)과 같다: `token` 쿠키(스크립트가 읽을 수 있게 HttpOnly 아님)를 심고 `/auth`로 보내면 로그인 화면이 받아서 메인으로 간다.
+7. 그 밖의 실패는 전부 `/auth?error=SSO 인증에 실패했습니다.`로 보낸다(업스트림 OAuth 실패와 같은 방식 — 로그인 화면이 토스트로 안내). 원인은 서버 로그에만 남긴다. 안내를 읽을 수 있게 `?error=` 토스트는 10초 동안 띄운다(`src/routes/auth/+page.svelte`, 업스트림 기본은 4초).
+
+반드시 지킬 것
+- **암호화는 참조 구현이 단일 기준이다.** `encrypt` / `decrypt` / `make_inst_code`를 표준 암호로 바꾸거나 식을 정리하지 말 것. `test_sso_client.py`의 `_ref_*`는 참조 구현 사본이고, 모듈 결과가 그것과 전부 같아야 한다(차등 테스트). 연동 문서 초안에 적혀 있던 검증 벡터 3개(`encrypt("1234567")` / `"True"` / `"False"`)는 참조 구현의 출력과 달랐고(초안 값은 시작 키가 5040이 아니라 240일 때의 값이다), 문서의 규칙대로 참조 구현의 출력을 기준으로 삼았다. **실서버에서 정상 응답이 `unexpected decrypt result`로 떨어지면 이 불일치부터 의심할 것.**
+- **날짜 키는 한국 날짜(KST)** 다. 서버가 UTC여도 `Asia/Seoul`로 계산한다.
+- **`instCode`는 요청과 응답 판정에 같은 것을 쓴다.** 응답을 받을 때 다시 만들면 자정을 넘기는 순간 정상 응답이 풀리지 않는다.
+- **판정은 fail-closed 다.** 비어 있음 / 평문(`"True"`라도) / 숫자가 아니거나 3의 배수 길이가 아님 / 복호화 결과가 `"True"`가 아님 / 예외 → 전부 실패. HTTP 200이 아니거나 리다이렉트(따라가지 않는다), XML이 아니거나 64KB를 넘어도 실패.
+- **응답 XML은 앞뒤 공백을 걷어 내고 파싱한다.** 상대 서버가 선언부 앞에 빈 줄을 내보낸다. 인코딩은 utf-8을 먼저 보고 아니면 cp949(euc-kr).
+- **`k`와 암호화한 값은 로그에 남기지 않는다.** 판정 결과·사번·IP는 남긴다. uvicorn 접근 로그에 찍히는 `/login?…&k=…`도 `k=***`로 가린다(`_RedactLoginQuery` — `uvicorn.access` 로거에 필터를 단다). `requests` 예외 문구에는 쿼리스트링이 들어가므로 예외 종류만 남긴다. SSO 응답값(`return`)은 세션·토큰 어디에도 넣지 않는다.
+- **주소는 코드·문서·compose 어디에도 적지 않는다.** `SSO_URL` 환경변수로만 받고(단위 테스트가 소스에 주소가 없는지 확인한다), `SSO_ENABLED=true`인데 비어 있으면 **기동하지 않는다**(`require_config`).
+
+설정(환경변수 전용, DB `config`를 거치지 않음): `SSO_ENABLED`(기본 false), `SSO_URL`, `SSO_TIMEOUT`(기본 10). 사번으로 계정을 찾으므로 직원 스냅샷이 필요하다(`MAIL_API_EMP_FILE` — 비밀번호 찾기와 같은 파일). TLS 검증은 `REQUESTS_VERIFY`. 요청 한도는 IP당 1분 30회.
+
+화면 쪽 수정 (`src/routes/+layout.svelte`)
+- 이미 로그인된 탭에서 SSO 주소로 다시 들어오면, 새 세션이 발급되면서 탭에 남은 예전 토큰은 무효가 된다(단일 세션). 그런데 화면은 예전 토큰부터 검사하고, 실패하면 `clearExpiredSession`이 로그아웃 호출과 함께 **`token` 쿠키까지 지워** 방금 받은 새 세션이 사라졌다(로그인 화면에 로그아웃된 채 남음 — 실제로 재현됨). 그래서 `/auth`로 들어왔을 때는 쿠키의 토큰을 먼저 쓰도록 했다. 스크립트가 읽을 수 있는 `token` 쿠키는 서버가 리다이렉트로 로그인시킨 경우(SSO·OAuth)에만 생기고, 일반 로그인·연장의 쿠키는 HttpOnly라 여기에 걸리지 않는다.
+- 세션 관련 화면 수정이므로 브라우저 시계 ±180초 테스트를 다시 돌렸다(§6).
+
+알려진 한계
+- **`X-Forwarded-For`의 첫 값을 믿는다.** 사용자와 맞닿은 프록시가 이 헤더를 **덮어쓰지 않고 이어 붙이면** 사용자가 보낸 값이 첫 자리에 남아 PC IP를 속일 수 있다(유효한 `k`가 함께 있어야 로그인되기는 한다). 바깥쪽 프록시는 `X-Forwarded-For $remote_addr`로 덮어쓸 것. 프록시가 헤더를 넘기지 않으면 프록시 자신의 주소가 SSO 서버로 가서 거절된다.
+- `k`는 주소(쿼리스트링)에 실려 온다. 앱의 접근 로그에서는 가리지만 앞단 프록시의 접근 로그에는 그대로 남는다.
+- 실제 SSO 서버로는 확인하지 못했다(개발 환경에서 닿지 않음). 가짜 SSO 서버(참조 구현으로 요청을 풀고 응답을 암호화)로 검증했다.
 
 ---
 
@@ -428,6 +474,8 @@ grep -rl "localStorage\.token\|localStorage\.getItem('token')\|localStorage\.set
 | 메일 API 방식 29항목 (2026-12-03) | 가짜 메일 API 서버 + 직원 스냅샷을 넣은 컨테이너 | 통과 — `from`·`to`가 본인 사원번호, 파라미터 4개, form·json·query 모두 한글 정상, HTML 본문, 받은 코드로 변경 성공, 스냅샷에 없는 계정·사용 중지 직원은 호출 없음(로그에 원인), 고정 발신 사원번호, 추가 헤더, HTTP 500·"200+실패"·접속 거부 처리, 응답에 되돌아온 코드 가림, 발송 방식 선택 |
 | 사원번호 방식·화면 개편 (2026-12-04) | 메일 API 방식 컨테이너 + 가짜 메일 API, 이메일 방식 컨테이너 + 가짜 SMTP | 사원번호 방식 API 38항목 통과 — 없는 사원번호·사용 중지 직원·계정 없는 직원 모두 같은 응답에 발송 없음, 맞는 임시 비밀번호일 때만 로그인 아이디 반환, 요청 한도. 화면 10항목 통과 — 없는 사원번호와 있는 사원번호의 안내 문구 동일, 완료 화면에 아이디 표시 후 그 아이디로 로그인. 이메일 방식 API 38항목·화면 25항목(칸 입력, 붙여넣기, 카운트다운, 요청 횟수 초기화)과 시계 어긋남·만료 4항목 통과. 메일 API 리다이렉트는 1회 호출 후 실패 처리 확인 |
 | `DISABLE_ADMIN`에서 관리자 계정 낮추기 (2026-12-04) | PostgreSQL 하나를 같이 보는 사용자용 웹(`DISABLE_ADMIN=true`)과 관리자용 웹, Playwright로 화면의 버튼·메뉴·설정 탭을 수집해 비교 | 사용자용 웹에서 관리자 계정의 사용자 메뉴·첫 화면·설정 창·워크스페이스가 일반 계정과 동일, `/admin` 직접 접근 불가, 막힌 API 호출 0건. 같은 계정이 관리자용 웹에서는 관리자 패널·플레이그라운드와 설정 탭 11개가 그대로 보임. API: 로그인 응답 role=user, 관리 API 403, `/api/config`·모델 목록이 일반 계정과 동일. 웹소켓 접속 정상, 기존 인증 검사 17항목 통과 |
+| 찾기 화면 개편·확인 단계 (2026-12-04) | 개발 서버 + 테스트 컨테이너, Playwright | 사원번호 방식 화면 31항목, 이메일 방식 화면 27항목, 만료·시계 어긋남 4항목 통과 — 로그인 폼 자리에 표시, 6자리 입력 시 자동 확인, 틀리면 화면 안 오류·칸 비움, 맞으면 아이디 표시 후 새 비밀번호, 아이디만 확인하고 돌아가기, 좁은 화면. API: 사원번호 방식 44항목, 이메일 방식 42항목(확인 단계 포함) 통과 |
+| 사내 SSO 자동 로그인 (2026-12-08) | 단위 테스트(이미지 안), 가짜 SSO 서버 + 테스트 컨테이너, Playwright | 단위 31개 통과 — 참조 구현과의 차등 테스트(날짜 41개 × 문자열, 무작위 300개), 벡터, 왕복, 판정 10종, XML 파싱(선행 빈 줄·BOM·EUC-KR), 자정 경계에서 instCode 재사용, 소스에 주소 없음. 통합 34항목 통과 — 누락 400, 성공 시 302 `/auth` + 세션(로그인 방식 `sso`, 이전 토큰 401), SSO 서버가 풀어 본 값이 사번·k·XFF 첫 값, 실패는 같은 안내·로그에 원인 구분(SSO 확인 뒤 계정이 없을 때만 "등록된 계정이 없습니다" 안내, 확인에 실패하면 계정이 없는 사번도 일반 문구), 응답 이상 8종(평문·다른 날 키·HTML·500·302·404·타임아웃·접속 불가) 실패, 로그에 `k` 평문·암호문 없음(`k=***`), IP당 한도. 화면 11항목 — 처음 들어온 브라우저, 이미 로그인된 탭(같은 계정·다른 계정·비밀번호 로그인 탭), 로그아웃 뒤 재진입 없음, 실패 시 기존 로그인 유지. 브라우저 시계 ±180초 11항목 통과(SSO 로그인 포함). `SSO_ENABLED=true` + `SSO_URL` 없음 → 기동 실패, 기본값에서는 `/login` 미등록 |
 | SMTP 방식 재확인 (2026-12-03) | 위 API 38항목을 고친 발송부로 다시 | 통과 |
 
 실제 사내 메일 API·메일 서버로의 발송은 확인하지 못했다(운영 적용 가이드 7장의 시험 명령으로 확인).
