@@ -1,8 +1,8 @@
-# Open WebUI 0.13.5 커스터마이징 명세 (브랜치 `0.13.5-fix1` 계열, 현행 `0.13.5-fix1.3`)
+# Open WebUI 0.13.5 커스터마이징 명세 (브랜치 `0.13.5-fix1` 계열, 현행 `0.13.5-fix1.4`)
 
 > **문서 목적**: 순정 Open WebUI **0.13.5**(태그 `v0.13.5`, 커밋 `926f826ea`) 대비 이 저장소에 적용된 **모든 커스텀 사항**과, 그것을 차기 업스트림 버전 위에 다시 얹는 절차를 기술한다.
 >
-> - **비교 기준**: `v0.13.5` ↔ 브랜치 `0.13.5-fix1.3` (이 문서 이름은 계열 첫 버전을 따르고, fix1.x 는 여기에 이어 적는다)
+> - **비교 기준**: `v0.13.5` ↔ 브랜치 `0.13.5-fix1.4` (이 문서 이름은 계열 첫 버전을 따르고, fix1.x 는 여기에 이어 적는다)
 > - **이전 기준**: `0.10.2-fix1.2` (문서 `CUSTOMIZATIONS_0.10.2-fix1.md` — 대체됨, 역사적 기록)
 > - **작성일**: 2026-11-27. 모든 내용은 `git diff v0.13.5` 및 실제 트리 기준이다.
 > - 코드 인용은 최소화했다. 각 항목의 **파일·함수 이름**으로 찾고, 라인 번호에 의존하지 말 것.
@@ -15,6 +15,7 @@
 | `0.13.5-fix1.1` | 비밀번호 재설정 메일을 **사내 메일 API**로 발송(§2.7). SMTP 는 대안으로 유지, `SMTP_FROM_SELF` 추가 | 없음 — fix1 에서 이미지 태그만 바꿔 재기동 |
 | `0.13.5-fix1.2` | ① `DISABLE_ADMIN` 배포에서 관리자 계정을 일반 사용자로 처리(§2.3) ② 재설정을 **사원번호**로 시작해 아이디까지 찾기, 화면 개편(칸별 입력·남은 시간·업스트림 모달 모양), 변경 성공 시 요청 횟수 초기화 ③ 메일 API 로그에 사원번호, 리다이렉트 미추적(§2.7) | 없음 — 이미지 태그만 바꿔 재기동 |
 | `0.13.5-fix1.3` | ① **사내 SSO 자동 로그인** `GET /login`(§2.8, 기본 꺼짐) ② 아이디·비밀번호 찾기를 팝업에서 로그인 화면 안의 단계로 개편, 임시 비밀번호 확인 단계(`/reset/verify`) 추가 — 맞으면 아이디를 보여 주고 새 비밀번호를 받는다 ③ 화면에 나오는 메일 이름을 `PASSWORD_RESET_MAIL_NAME`으로 설정(§2.7) | 없음 — 이미지 태그만 바꿔 재기동 |
+| `0.13.5-fix1.4` | 로그아웃 타이머 표시 개편(§1.6) — 화면 위에 떠 있던 알약(`로그아웃 N분 N초 남음`)을 상단 바 안의 `시계 59:59 [연장]`으로 바꿨다. 동작(만료·자동 갱신·경고 창)은 그대로 | 없음 — 이미지 태그만 바꿔 재기동 |
 
 ---
 
@@ -27,7 +28,7 @@
 | A3 | `POST /auths/refresh` + `server_timestamp` + `features.jwt_expires_in` | `routers/auths.py`, `models/auths.py`, `main.py` | 로그인 증빙 클레임(`auth_method`/`auth_time`/`session_stamp`/`mfa_verified`)을 이어받도록 재작성 |
 | A4 | alembic: `auth.token_jti` + merge 리비전 | `migrations/versions/` | **`down_revision` 갱신 방식 폐기 → merge 리비전 방식** (§1.4) |
 | A5 | 토큰 저장소 sessionStorage | `src/` 235개 파일 | 스크립트 재실행. 로그아웃 정리 지점 14곳 |
-| A6 | 세션 타이머·배지·만료 모달·자동 갱신·탭 동기화·시계차 보정 | `src/routes/(app)/+layout.svelte`, `src/routes/+layout.svelte` | 업스트림 구조 변경에 맞춰 재배치 (§1.6) |
+| A6 | 세션 타이머·배지·만료 모달·자동 갱신·탭 동기화·시계차 보정 | `src/routes/(app)/+layout.svelte`, `src/routes/+layout.svelte`, `src/lib/components/layout/SessionTimer.svelte`, `src/lib/utils/sessionTimer.ts`, 업스트림 `chat/Tabs.svelte`·`chat/Navbar.svelte`(한 줄씩) | 업스트림 구조 변경에 맞춰 재배치 (§1.6) |
 | B1 | 외부 LLM 오류 마스킹, 연결검증 400 통일 | `routers/ollama.py`, `routers/openai.py` | **라이선스 표시 식별자는 원복** (§2.1) |
 | B2 | 업로드 확장자 메시지 은닉 | `routers/files.py` | 변화 없음 |
 | B3 | `DISABLE_ADMIN` | `env.py`, `utils/auth.py`, `main.py`, `src/routes/(app)/admin/+layout.svelte` | **fix1.2: 관리자 계정을 인증 단계에서 일반 사용자로 낮춘다**(`restrict_admin`) — 화면·API 전체에 적용 (§2.3) |
@@ -202,7 +203,7 @@ grep -rl "localStorage\.token\|localStorage\.getItem('token')\|localStorage\.set
 | `onUserActivity` / `calculateClockSkew` / `adoptRefreshedToken` / `refreshSessionHelper` | `gotoAuth` 뒤 | 활동 감지, skew 계산, 토큰 채택, 갱신 요청 합류(coalescing) |
 | skew·수명 초기화 + `startSessionWatch()` 호출 | 메인 `onMount`의 역할 가드 직후 | 로그인/세션 응답의 `server_timestamp`로 즉시 보정 |
 | `startSessionWatch` / `onDestroy` / `logoutHandler` / `attemptAutoRefresh` / `onManualRefresh` | `checkForVersionUpdates` 앞 | BroadcastChannel, 리스너 4종, 1초 타이머, 정리 |
-| 배지 + `SessionTimeoutModal` | 마크업 | 남은시간·수동 연장 버튼(10초 쿨다운), 만료 임박 모달 |
+| `sessionTimer` 스토어 갱신 + `SessionTimeoutModal` | 스크립트·마크업 | 남은 시간을 스토어에 넣는다(표시는 아래 "남은 시간 표시"), 만료 임박 모달 |
 
 동작 요약
 - **1초 타이머**: 남은 시간 = `expires_at − (브라우저 시각 − clockSkew)`. 60초 이하(수명 ≤ 60초면 10초)에서 모달, 0 이하에서 `logoutHandler`.
@@ -213,6 +214,22 @@ grep -rl "localStorage\.token\|localStorage\.getItem('token')\|localStorage\.set
 - **등록 시점**: `startSessionWatch()`를 설정·모델 로딩 전에 호출한다. 업스트림 `onMount`는 사용자 설정 로딩에 실패하면 조기 `return`하므로, 뒤에 두면 그 경우 세션 타이머가 걸리지 않는다.
 - **정리**: `onMount`가 async라 반환 cleanup이 무시된다 → `onDestroy`에서 해제. 리스너를 바꾸면 등록·해제 시그니처(특히 scroll의 `true`)를 맞출 것.
 - `logoutHandler`: `userSignOut()` → 양쪽 저장소 정리 → `getLogoutRedirectUrl()`로 **전체 리로드** 이동(`/auth?state=logout`). `state=logout`은 업스트림이 로그아웃 직후 SSO 자동 재로그인을 막는 데 쓴다.
+
+남은 시간 표시 (fix1.4에서 개편)
+- **모양**: `시계 아이콘 + 남은 시간 + [연장]`. 예전에는 `fixed top-4 right-36` 좌표에 떠 있는 알약이라 탭 줄·본문 위에 걸쳤고, 문구 전체(`로그아웃 N분 N초 남음`)가 매초 바뀌었다. 지금은 상단 바의 한 칸으로 들어가 옆 요소를 밀어내며, 숫자만 바뀐다.
+- **구성**: (app) 레이아웃의 1초 타이머가 `sessionTimer` 스토어(`remaining` / `expiringSoon` / `busy`)를 채우고, `components/layout/SessionTimer.svelte`가 그리기만 한다. 연장 버튼은 `sessionExtend` 스토어에 든 `onManualRefresh`를 부른다(10초 쿨다운 동안 `busy`).
+- **놓이는 자리 3곳** — 항상 한 곳에만 나온다.
+  | 화면 | 자리 | 코드 |
+  |---|---|---|
+  | 큰 화면(탭 줄이 있는 화면 전부) | 오른쪽 위 탭 줄의 끝, 분할 버튼 왼쪽 | `chat/Tabs.svelte`의 `tabBar` 스니펫, `tabBarActions` 뒤. 조건은 같은 줄의 `pr-10`과 같다(오른쪽 위 그룹 하나) |
+  | 작은 화면 | 채팅 상단 바의 아이콘들 왼쪽 | `chat/Navbar.svelte`, `{#if !tabbed}` |
+  | 위 둘이 없는 화면(관리 화면 등) | 화면 오른쪽 위 고정 | (app) 레이아웃, `$sessionTimerHosts === 0`일 때만 |
+  상단 바에 들어간 타이머는 `inline`으로 표시해 `sessionTimerHosts`를 올리고, 레이아웃은 이 값이 0일 때만 직접 띄운다.
+- **업스트림 파일을 건드린 곳은 `Tabs.svelte`와 `Navbar.svelte`의 import 한 줄 + 삽입 한 곳씩이다.** 버전을 올릴 때 이 두 곳이 사라지면 타이머가 모든 화면에서 오른쪽 위 고정 자리로 나온다(기능은 유지, 탭과 겹칠 수 있음) — 다시 넣을 것.
+- **표기** (`utils/sessionTimer.ts`, 단위 테스트 `sessionTimer.test.ts`): 1시간 미만 `mm:ss`, 1시간 이상 `h:mm:ss`, 하루 이상 `N일 N시간`. 토큰 수명 설정(`JWT_EXPIRES_IN`)이 바뀌어도 그대로 쓴다. 분은 두 자리로 채워 자릿수가 흔들리지 않게 한다.
+- **강조**: 경고 창이 뜨는 구간(60초 이하, 수명 ≤ 60초면 10초 이하)과 같은 조건에서 빨강으로 바뀐다. 깜빡임은 없앴다.
+- 화면 낭독기에는 `aria-label`로 "자동 로그아웃까지 N분 N초 남음"을 준다(매초 읽지 않도록 live 영역은 쓰지 않는다).
+- 테스트는 `.session-timer`의 `data-remaining`(남은 초)으로 값을 읽는다.
 
 루트 레이아웃(`src/routes/+layout.svelte`) — 업스트림 로직 위에 정책만 얹는다.
 - `TOKEN_EXPIRY_BUFFER = 0` (업스트림 60). 만료 60초 전 선제 로그아웃 대신 (app) 레이아웃의 모달·자동 갱신이 담당.
@@ -476,6 +493,7 @@ grep -rl "localStorage\.token\|localStorage\.getItem('token')\|localStorage\.set
 | `DISABLE_ADMIN`에서 관리자 계정 낮추기 (2026-12-04) | PostgreSQL 하나를 같이 보는 사용자용 웹(`DISABLE_ADMIN=true`)과 관리자용 웹, Playwright로 화면의 버튼·메뉴·설정 탭을 수집해 비교 | 사용자용 웹에서 관리자 계정의 사용자 메뉴·첫 화면·설정 창·워크스페이스가 일반 계정과 동일, `/admin` 직접 접근 불가, 막힌 API 호출 0건. 같은 계정이 관리자용 웹에서는 관리자 패널·플레이그라운드와 설정 탭 11개가 그대로 보임. API: 로그인 응답 role=user, 관리 API 403, `/api/config`·모델 목록이 일반 계정과 동일. 웹소켓 접속 정상, 기존 인증 검사 17항목 통과 |
 | 찾기 화면 개편·확인 단계 (2026-12-04) | 개발 서버 + 테스트 컨테이너, Playwright | 사원번호 방식 화면 31항목, 이메일 방식 화면 27항목, 만료·시계 어긋남 4항목 통과 — 로그인 폼 자리에 표시, 6자리 입력 시 자동 확인, 틀리면 화면 안 오류·칸 비움, 맞으면 아이디 표시 후 새 비밀번호, 아이디만 확인하고 돌아가기, 좁은 화면. API: 사원번호 방식 44항목, 이메일 방식 42항목(확인 단계 포함) 통과 |
 | 사내 SSO 자동 로그인 (2026-12-08) | 단위 테스트(이미지 안), 가짜 SSO 서버 + 테스트 컨테이너, Playwright | 단위 31개 통과 — 참조 구현과의 차등 테스트(날짜 41개 × 문자열, 무작위 300개), 벡터, 왕복, 판정 10종, XML 파싱(선행 빈 줄·BOM·EUC-KR), 자정 경계에서 instCode 재사용, 소스에 주소 없음. 통합 34항목 통과 — 누락 400, 성공 시 302 `/auth` + 세션(로그인 방식 `sso`, 이전 토큰 401), SSO 서버가 풀어 본 값이 사번·k·XFF 첫 값, 실패는 같은 안내·로그에 원인 구분(SSO 확인 뒤 계정이 없을 때만 "등록된 계정이 없습니다" 안내, 확인에 실패하면 계정이 없는 사번도 일반 문구), 응답 이상 8종(평문·다른 날 키·HTML·500·302·404·타임아웃·접속 불가) 실패, 로그에 `k` 평문·암호문 없음(`k=***`), IP당 한도. 화면 11항목 — 처음 들어온 브라우저, 이미 로그인된 탭(같은 계정·다른 계정·비밀번호 로그인 탭), 로그아웃 뒤 재진입 없음, 실패 시 기존 로그인 유지. 브라우저 시계 ±180초 11항목 통과(SSO 로그인 포함). `SSO_ENABLED=true` + `SSO_URL` 없음 → 기동 실패, 기본값에서는 `/login` 미등록. **fix1.3 운영 빌드로 재확인**: SSO 진입 6, 계정 없음 안내 10(로그인 화면 유지, 안내 10초, 가입 링크 → 가입 양식, 스냅샷에 없는 사번도 같은 안내, SSO 실패 시에는 일반 문구), 이미 로그인된 탭 11, 시계 ±180초 11, 찾기 화면 31항목 통과. 최종 amd64 이미지에서 단위 31·통합 34 통과. 가입 링크는 `ENABLE_SIGNUP`이 켜져 있을 때만 보인다(첫 계정이 만들어지면 업스트림이 자동으로 끈다 — 관리자 설정에서 켠다) |
+| 로그아웃 타이머 개편 (2026-12-09) | 개발 서버 + 테스트 컨테이너(토큰 수명 3분), Playwright. 단위 테스트(vitest) | 표기 함수 단위 5개 통과. 자리 20항목 통과 — 큰 화면·어두운 테마·좁은 창(820)·모바일(390) × 새 채팅·대화·워크스페이스·노트·관리·플레이그라운드에서 타이머가 하나만, 화면 안에, 다른 버튼·탭·제목과 겹치지 않음. 동작 16항목 통과 — `mm:ss` 표기와 1초 감소, 연장 버튼(갱신 200·토큰 교체·10초 잠금), 화면 분할·창 크기 전환, 60초 이하 강조와 경고 창, 경고 창에서 연장. 수명 8시간·60분·3일 표기 6항목 통과. 브라우저 시계 ±180초 세션 11항목 통과(`CLAUDE.md`의 테스트 규칙) |
 | SMTP 방식 재확인 (2026-12-03) | 위 API 38항목을 고친 발송부로 다시 | 통과 |
 
 실제 사내 메일 API·메일 서버로의 발송은 확인하지 못했다(운영 적용 가이드 7장의 시험 명령으로 확인).

@@ -18,6 +18,7 @@
 	import { slide } from 'svelte/transition';
 
 	import Tooltip from '../common/Tooltip.svelte';
+	import SessionTimer from '$lib/components/layout/SessionTimer.svelte';
 	import AdjustmentsHorizontal from '../icons/AdjustmentsHorizontal.svelte';
 
 	import PencilSquare from '../icons/PencilSquare.svelte';
@@ -232,6 +233,9 @@
 
 				<div class="lg:mr-1 flex flex-none items-center gap-2 self-center">
 					<!-- <div class="md:hidden flex self-center w-[0.0625rem] h-5 mx-2 bg-base-300 dark:bg-stone-700" /> -->
+
+					<!-- 로그아웃 타이머: 탭 줄이 없는 작은 화면에서는 이 바에 놓는다 -->
+					{#if !tabbed}<SessionTimer inline />{/if}
 
 					{#if !tabbed}{@render renderChatActions()}{/if}
 

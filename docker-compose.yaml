@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: ax/open-webui:0.13.5-fix1.3-AppleSilicon
+    image: ax/open-webui:0.13.5-fix1.4-AppleSilicon
     container_name: open-webui
     volumes:
       - open-webui:/app/backend/data

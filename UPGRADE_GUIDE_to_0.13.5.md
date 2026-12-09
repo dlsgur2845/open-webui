@@ -1,16 +1,19 @@
-# Open WebUI 0.13.5-fix1.3 폐쇄망 운영 적용 가이드
+# Open WebUI 0.13.5-fix1.4 폐쇄망 운영 적용 가이드
 
-폐쇄망 운영 서버를 `0.10.2-fix1.x`에서 `0.13.5-fix1.3`으로 올리는 절차다. 이미지 빌드와 반입 준비는 다루지 않는다 — 이미지 파일이 서버에 들어와 있는 상태에서 시작한다.
+폐쇄망 운영 서버를 `0.10.2-fix1.x`에서 `0.13.5-fix1.4`로 올리는 절차다. 이미지 빌드와 반입 준비는 다루지 않는다 — 이미지 파일이 서버에 들어와 있는 상태에서 시작한다.
 
-> **이미 `0.13.5-fix1` ~ `0.13.5-fix1.2`를 올린 서버라면** 아래 1~6장은 필요 없다. DB 변경이 없으므로 ① 2장대로 새 이미지를 로드하고 ② compose의 `image:`를 `ax/open-webui:0.13.5-fix1.3`로 바꿔 `docker compose up -d <서비스명>` 하면 끝이다. 되돌릴 때는 태그를 이전 값으로 돌려 다시 올린다.
+> **이미 `0.13.5-fix1` ~ `0.13.5-fix1.3`을 올린 서버라면** 아래 1~6장은 필요 없다. DB 변경이 없으므로 ① 2장대로 새 이미지를 로드하고 ② compose의 `image:`를 `ax/open-webui:0.13.5-fix1.4`로 바꿔 `docker compose up -d <서비스명>` 하면 끝이다. 되돌릴 때는 태그를 이전 값으로 돌려 다시 올린다.
 >
 > fix1.2에서 달라진 것 (자세한 내용은 7장):
 > - `DISABLE_ADMIN=true`인 사용자용 웹에서는 관리자 계정도 일반 사용자와 같은 화면·권한이 된다. 관리자에게만 보이던 모델은 사용자용 웹에서 보이지 않는다.
 > - 비밀번호 재설정이 **사원번호**로 시작한다(아이디를 잊은 사람도 쓸 수 있다). 직원 스냅샷 경로가 기본 위치가 아니면 `MAIL_API_EMP_FILE`을 꼭 넣는다.
 >
-> fix1.3에서 달라지는 것 (자세한 내용은 7장):
+> fix1.3에서 달라진 것 (자세한 내용은 7장):
 > - **사내 SSO 자동 로그인**이 추가됐다. 기본은 꺼져 있고, compose에 `SSO_ENABLED=true`와 `SSO_URL`을 넣어야 동작한다. 넣지 않으면 이전과 똑같이 동작한다.
 > - 재설정 화면이 팝업에서 로그인 화면 안의 단계로 바뀌었다. 임시 비밀번호가 맞으면 로그인 아이디를 보여 주고 새 비밀번호를 받는다. 화면에 나오는 메일 이름은 `PASSWORD_RESET_MAIL_NAME`으로 정한다.
+>
+> fix1.4에서 달라지는 것:
+> - **로그아웃까지 남은 시간 표시의 모양과 자리**가 바뀐다. 화면 위에 떠 있던 `로그아웃 N분 N초 남음` 대신 상단 바 오른쪽에 `59:59 [연장]` 형태로 나온다(1시간 이상이면 `1:00:00`). 자동 로그아웃·자동 연장·만료 경고 창의 동작과 설정은 그대로다. compose에서 바꿀 것은 이미지 태그뿐이다.
 
 **전제**
 - 현재 `0.10.2-fix1` ~ `0.10.2-fix1.2` 또는 `0.10.2-fix2`로 운영 중이다(DB 구조가 모두 같다).
@@ -21,11 +24,11 @@
 > **되돌릴 수 없는 전환이다.** 새 버전은 채팅 메시지를 다른 테이블(`chat_message`)로 옮긴다. 전환에 성공한 DB에 구 이미지를 다시 물리면 대화 본문이 비어 보인다. 내려가는 방법은 **백업 복원**뿐이다.
 
 ## 반입물
-- 이미지 파일: `ax-open-webui-0.13.5-fix1.3-linux-amd64` (확장자 없음. 내용은 gzip으로 압축한 `docker save` 결과)
-  - 크기 약 1.6GB, 플랫폼 `linux/amd64`, 이미지 이름 `ax/open-webui:0.13.5-fix1.3`
-  - 빌드 기준 커밋 `f2761a3b1` — 로드 후 `docker run --rm --entrypoint sh ax/open-webui:0.13.5-fix1.3 -c 'echo $WEBUI_BUILD_HASH'`로 확인할 수 있다
-  - 반입 후 손상 여부 확인: `sha256sum ax-open-webui-0.13.5-fix1.3-linux-amd64`
-    → `39a65ec1e2d9e7f59b740e11dd32b052ab04879514cc884d75dd79d453236e29`
+- 이미지 파일: `ax-open-webui-0.13.5-fix1.4-linux-amd64` (확장자 없음. 내용은 gzip으로 압축한 `docker save` 결과)
+  - 크기 약 1.6GB, 플랫폼 `linux/amd64`, 이미지 이름 `ax/open-webui:0.13.5-fix1.4`
+  - 빌드 기준 커밋 `__BUILD_COMMIT__` — 로드 후 `docker run --rm --entrypoint sh ax/open-webui:0.13.5-fix1.4 -c 'echo $WEBUI_BUILD_HASH'`로 확인할 수 있다
+  - 반입 후 손상 여부 확인: `sha256sum ax-open-webui-0.13.5-fix1.4-linux-amd64`
+    → `__IMAGE_SHA256__`
 - 운영 스크립트 3종: `scripts/cleanup_chats.sh`, `chat_audit_report.sh`, `daily_active_users.sh`
 - 이 문서
 
@@ -82,14 +85,14 @@
 운영 중에 미리 해 둘 수 있다(구 컨테이너에 영향 없음).
 
 ```bash
-docker load -i ax-open-webui-0.13.5-fix1.3-linux-amd64     # 확장자가 없어도 docker 가 압축 형식을 알아서 인식한다
+docker load -i ax-open-webui-0.13.5-fix1.4-linux-amd64     # 확장자가 없어도 docker 가 압축 형식을 알아서 인식한다
 docker images | grep ax/open-webui
 ```
 파일을 나눠서 반입했다면 먼저 합친다: `cat <분할 파일들> | docker load`
-- [ ] `ax/open-webui:0.13.5-fix1.3`이 목록에 보인다.
+- [ ] `ax/open-webui:0.13.5-fix1.4`가 목록에 보인다.
 - [ ] 비루트 계정과 문서 파싱 모듈 확인
   ```bash
-  docker run --rm --entrypoint sh ax/open-webui:0.13.5-fix1.3 -c 'id; python3 -c "import hwp5, nltk, msoffcrypto, chardet; print(\"deps ok\")"'
+  docker run --rm --entrypoint sh ax/open-webui:0.13.5-fix1.4 -c 'id; python3 -c "import hwp5, nltk, msoffcrypto, chardet; print(\"deps ok\")"'
   # uid=1000(appusr) gid=1000(appgrp) ... / deps ok
   ```
 
@@ -127,7 +130,7 @@ docker images | grep ax/open-webui
   - 데이터 볼륨(`/app/backend/data`) 복사 또는 스냅샷
   - 벡터 DB 스냅샷
   - 현재 compose 파일과 이미지 태그(롤백용)
-- [ ] **④ compose 수정** — `image:`를 `ax/open-webui:0.13.5-fix1.3`로 바꾼다. `WEBUI_SECRET_KEY`, `DATABASE_URL`, 벡터 DB 관련 값, 데이터 볼륨은 **그대로 둔다**(임베딩 모델 캐시도 이 볼륨 안에 있다).
+- [ ] **④ compose 수정** — `image:`를 `ax/open-webui:0.13.5-fix1.4`로 바꾼다. `WEBUI_SECRET_KEY`, `DATABASE_URL`, 벡터 DB 관련 값, 데이터 볼륨은 **그대로 둔다**(임베딩 모델 캐시도 이 볼륨 안에 있다).
 - [ ] **⑤ 기동하고 로그를 따라간다**
   ```bash
   docker compose up -d <서비스명>
@@ -160,7 +163,7 @@ WHERE table_name = 'auth' AND column_name IN ('token_jti', 'session_stamp', 'mfa
 - [ ] **기존 대화를 열었을 때 본문이 보인다**
 - [ ] 새 대화에 응답이 온다
 - [ ] 파일 업로드(HWP 포함)와 지식 베이스 검색
-- [ ] 이용 동의 모달, 세션 남은시간 배지와 연장 버튼
+- [ ] 이용 동의 모달, 상단 바 오른쪽의 남은 시간(`59:59` 형태)과 `연장` 버튼
 - [ ] 다른 브라우저에서 같은 계정으로 로그인하면 먼저 로그인한 쪽이 로그아웃된다
 - [ ] 연장 버튼을 누른 뒤에도 응답이 끊기지 않고 끝까지 나온다(연장 직후 긴 질문 하나)
 - [ ] 꺼 둔 기능(웹페이지 첨부, 개인정보 입력 등)이 화면에 보이지 않는다
@@ -274,7 +277,7 @@ WHERE table_name = 'auth' AND column_name IN ('token_jti', 'session_stamp', 'mfa
   ```
 
 **전환 후 달라지는 동작**
-- **화면**: 색상·레이아웃·설정 화면이 전면 개편됐다. 세션 배지, 만료 모달, 이용 동의 모달은 그대로 있다.
+- **화면**: 색상·레이아웃·설정 화면이 전면 개편됐다. 남은 시간 표시(상단 바 오른쪽), 만료 모달, 이용 동의 모달은 그대로 있다.
 - **첨부 문서**: 기본 설정에서는 첨부 본문이 모델 입력에 자동으로 들어가지 않는다. 모델이 파일 조회 도구를 직접 호출해 읽는 방식으로 바뀌었고, 모델에 넘기는 내장 도구도 34개에서 43개로 늘었다. 모델 설정의 고급 매개변수 `function_calling`을 `legacy`로 두면 이전처럼 본문이 들어가고 내장 도구는 넘기지 않는다.
 - **업무 연동 Filter**(`mcp-server` 저장소, v2.13.1 기준): 핵심 흐름은 그대로 동작한다. 다만 ① 첨부가 있으면 n8n으로 가는 질문 앞에 `<attached_files>` 블록이 붙고 ② DB에 저장되는 답변에 AI 고지가 두 번 들어가며(화면은 한 번) ③ 임시 채팅을 Filter가 구분하지 못한다. ①은 위 `legacy` 설정으로 사라진다.
 - **`DISABLE_ADMIN=true`인 서버(사용자용 웹)**: 관리자 계정으로 들어와도 일반 사용자와 같은 화면·같은 권한이다. 관리자 패널, 설정 창의 관리 탭, 플레이그라운드 같은 관리 요소가 보이지 않고, 모델도 일반 사용자에게 열려 있는 것만 보인다. 관리 작업은 `DISABLE_ADMIN=false`인 관리자용 웹에서 한다.
@@ -294,7 +297,7 @@ WHERE table_name = 'auth' AND column_name IN ('token_jti', 'session_stamp', 'mfa
 | 문서 추출 실패 | `Error calling Tika`, `Failed to connect to Tika` |
 | 대화 자동 삭제 | `Deleted N old chats`, `Failed to delete chats` |
 | 인사 동기화 | `HR sync` |
-| SSO 로그인 | `SSO login` — `succeeded: empno=… ip=… ip_source=xff` / `failed: <원인>`. 원인: `sso rejected (False)` = SSO 서버가 거절(사번·k·PC IP 조합이 맞지 않음. `msg=`에 상대 서버 안내), `unexpected decrypt result` = 응답이 풀리지 않음(날짜 키·암호화 불일치), `not a cipher` = 평문 응답, `bad response` = XML 아님, `http status N`, `request failed: ReadTimeout/ConnectionError` = 연결 문제, `no email mapped to this employee number` = 스냅샷에 사번 없음, `no account for the mapped email` = 계정 없음(이 둘은 화면에 "등록된 계정이 없습니다" 안내), `employee snapshot unavailable` = 스냅샷 파일 문제, `client ip unavailable` = PC IP를 알 수 없음. `ip_source=remote`면 프록시가 `X-Forwarded-For`를 넘기지 않은 것 |
+| SSO 로그인 | `SSO login` — `succeeded: empno=… ip=… ip_source=xff` / `failed: <원인>`. 원인: `sso rejected (False)` = SSO 서버가 거절(사번·k·PC IP 조합이 맞지 않음. `msg=`에 상대 서버 안내), `unexpected decrypt result` = 응답이 풀리지 않음(날짜 키·암호화 불일치), `not a cipher` = 평문 응답, `bad response` = XML 아님, `http status N` = SSO 서버가 오류로 응답(404면 `SSO_URL`의 경로가 틀린 것 — 호출 주소 전체를 `?` 앞까지 넣었는지 확인), `request failed: ReadTimeout/ConnectionError` = 연결 문제, `no email mapped to this employee number` = 스냅샷에 사번 없음, `no account for the mapped email` = 계정 없음(이 둘은 화면에 "등록된 계정이 없습니다" 안내), `employee snapshot unavailable` = 스냅샷 파일 문제, `client ip unavailable` = PC IP를 알 수 없음. `ip_source=remote`면 프록시가 `X-Forwarded-For`를 넘기지 않은 것 |
 | 비밀번호 재설정 | `Password reset` (`mail failed … cause=` = 발송 실패와 원인, `unknown or ineligible … id=` = 없는 사원번호·계정 없음·대상 아님, `wrong code`, `completed`), `Mail API` (`request: from=… to=…` = 어느 사원번호로 보냈는지, `accepted … body=` = 메일 API 응답, 직원 스냅샷 읽기) |
 
 ```bash

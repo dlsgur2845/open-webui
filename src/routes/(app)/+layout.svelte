@@ -26,6 +26,9 @@
 	import { compareVersion } from '$lib/utils';
 
 	import {
+		sessionExtend,
+		sessionTimer,
+		sessionTimerHosts,
 		config,
 		user,
 		settings,
@@ -65,7 +68,7 @@
 	import Modal from '$lib/components/common/Modal.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import ChevronLeft from '$lib/components/icons/ChevronLeft.svelte';
-	import ArrowPath from '$lib/components/icons/ArrowPath.svelte';
+	import SessionTimer from '$lib/components/layout/SessionTimer.svelte';
 	import { loadKeybindings, matchKeybinding, Shortcut } from '$lib/shortcuts';
 	import { canUseTemporaryChats } from '$lib/utils/settings-access';
 
@@ -612,6 +615,8 @@
 		// capture: true so scrolling inside nested containers (chat list, sidebar) counts too
 		window.addEventListener('scroll', onUserActivity, true);
 
+		sessionExtend.set(onManualRefresh);
+
 		// Integrated Timer (check every second)
 		timerInterval = setInterval(async () => {
 			if ($user?.expires_at) {
@@ -648,12 +653,11 @@
 
 				modalCountdown = Math.max(0, diff);
 
-				const m = Math.floor(diff / 60);
-				const s = diff % 60;
-				timeRemaining = `로그아웃 ${m}분 ${s}초 남음`;
-				isExpiringSoon = diff < 60;
+				// 표시는 SessionTimer 가 맡는다. 강조는 경고 창이 뜨는 구간과 맞춘다.
+				remainingSeconds = diff;
+				isExpiringSoon = diff <= warningThreshold;
 			} else {
-				timeRemaining = '';
+				remainingSeconds = null;
 				isExpiringSoon = false;
 			}
 		}, 1000);
@@ -672,6 +676,8 @@
 		if (timerInterval) {
 			clearInterval(timerInterval);
 		}
+		sessionExtend.set(null);
+		sessionTimer.set(null);
 		sessionChannel?.close();
 	});
 
@@ -719,8 +725,19 @@
 		}, 10000); // 10s cooldown
 	};
 
-	let timeRemaining = '';
+	let remainingSeconds: number | null = null;
 	let isExpiringSoon = false;
+
+	// 상단 바의 타이머(SessionTimer)가 읽는 값. 연장 대기(10초) 상태도 함께 넘겨 버튼을 잠근다.
+	$: sessionTimer.set(
+		remainingSeconds === null
+			? null
+			: {
+					remaining: remainingSeconds,
+					expiringSoon: isExpiringSoon,
+					busy: manualRefreshLoading
+				}
+	);
 	let modalCountdown = 0;
 
 	const checkForVersionUpdates = async () => {
@@ -783,33 +800,13 @@
 	</div>
 {/if}
 
-{#if timeRemaining}
+{#if $sessionTimerHosts === 0}
+	<!-- 로그아웃 타이머는 보통 상단 바 안(큰 화면: 탭 줄, 작은 화면: 채팅 상단 바)에 들어간다.
+	     그런 바가 없는 화면에서만 오른쪽 위에 직접 띄운다. -->
 	<div
-		class="fixed top-4 right-36 z-[999] flex items-center gap-2 px-3 py-1.5 rounded-full backdrop-blur-md shadow-sm border border-base-100 dark:border-base-800 bg-base-0/80 dark:bg-base-900/80 transition-all duration-300"
+		class="fixed top-1 right-2 z-40 rounded-lg bg-base-0/80 backdrop-blur-md dark:bg-base-900/80"
 	>
-		<div
-			class="text-xs font-mono font-medium tabular-nums transition-colors duration-300 {isExpiringSoon
-				? 'text-red-500 animate-pulse'
-				: 'text-base-600 dark:text-base-300'}"
-		>
-			{timeRemaining}
-		</div>
-
-		<button
-			class="p-0.5 rounded-full hover:bg-base-100 dark:hover:bg-base-800 transition-colors disabled:opacity-30 disabled:cursor-not-allowed group"
-			on:click={onManualRefresh}
-			disabled={manualRefreshLoading}
-			title="세션 연장 (10초 대기)"
-			aria-label="세션 연장"
-		>
-			<div
-				class={manualRefreshLoading
-					? 'animate-spin'
-					: 'group-hover:rotate-180 transition-transform duration-500'}
-			>
-				<ArrowPath className="size-3.5 text-base-500 dark:text-base-400" />
-			</div>
-		</button>
+		<SessionTimer />
 	</div>
 {/if}
 

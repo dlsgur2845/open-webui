@@ -205,6 +205,17 @@ export type SettingsModalRequest = {
 };
 
 export const showSidebar = writable(false);
+
+// 로그아웃 타이머 표시용. (app) 레이아웃의 1초 타이머가 서버 시간 기준으로 채운다. 만료가 없는 토큰이면 null.
+export const sessionTimer: Writable<null | {
+	remaining: number;
+	expiringSoon: boolean;
+	busy: boolean;
+}> = writable(null);
+// 연장 버튼이 부를 함수. 레이아웃이 떠 있는 동안에만 들어 있다.
+export const sessionExtend: Writable<null | (() => void | Promise<void>)> = writable(null);
+// 상단 바 안에 자리를 잡은 타이머 수. 0이면 레이아웃이 화면 오른쪽 위에 직접 띄운다.
+export const sessionTimerHosts = writable(0);
 export const showSearch = writable(false);
 export const showSettings: Writable<boolean | string | SettingsModalRequest> = writable(false);
 export const showChangelog = writable(false);

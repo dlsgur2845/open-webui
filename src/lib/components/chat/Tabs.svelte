@@ -123,6 +123,7 @@
 	import ConfirmDialog from '../common/ConfirmDialog.svelte';
 	let stopTerminalChoice: ((stop: boolean) => void) | null = null;
 	import SplitPanel from '../icons/SplitPanel.svelte';
+	import SessionTimer from '$lib/components/layout/SessionTimer.svelte';
 	import {
 		folderSessionId,
 		isFolderSessionId,
@@ -2783,6 +2784,10 @@
 			<div class="flex shrink-0 items-center gap-2">
 				{@render tabBarActions?.()}
 			</div>
+		{/if}
+		{#if fullWidth && layoutRects.groups[group.id]?.top === 0 && layoutRects.groups[group.id].left + layoutRects.groups[group.id].width > 0.999}
+			<!-- 로그아웃 타이머: 오른쪽 위 탭 줄의 끝(분할 버튼 왼쪽)에 한 번만 놓는다. 조건은 위의 pr-10 과 같다. -->
+			<SessionTimer inline />
 		{/if}
 		{#if !fullWidth && (!isLargeScreen || group.id === tabs.groups[0].id)}
 			<button
