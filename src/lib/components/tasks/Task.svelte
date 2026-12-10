@@ -52,7 +52,7 @@
 	let picker: 'status' | 'priority' | 'assignee' | null = null;
 
 	const load = async () => {
-		const next = await getTaskById(localStorage.token, id).catch(() => null);
+		const next = await getTaskById(sessionStorage.token, id).catch(() => null);
 		if (!next) {
 			missing = true;
 			return;
@@ -62,8 +62,8 @@
 	};
 	const refreshSide = async () => {
 		[history, chats] = await Promise.all([
-			getTaskHistory(localStorage.token, id).catch(() => history),
-			getTaskChats(localStorage.token, id).catch(() => chats)
+			getTaskHistory(sessionStorage.token, id).catch(() => history),
+			getTaskChats(sessionStorage.token, id).catch(() => chats)
 		]);
 	};
 	const setTask = (next: Task) => {
@@ -79,7 +79,7 @@
 		if (!task) return;
 		const previous = task;
 		task = { ...task, ...changes };
-		const next = await updateTaskById(localStorage.token, previous.id, changes).catch((error) => {
+		const next = await updateTaskById(sessionStorage.token, previous.id, changes).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -101,7 +101,7 @@
 	const remove = async () => {
 		if (!task) return;
 		const folderId = task.folder_id;
-		const ok = await deleteTaskById(localStorage.token, task.id).catch((error) => {
+		const ok = await deleteTaskById(sessionStorage.token, task.id).catch((error) => {
 			toast.error(`${error}`);
 			return false;
 		});

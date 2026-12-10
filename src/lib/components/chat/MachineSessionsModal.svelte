@@ -49,11 +49,11 @@
 		if (isTemporaryChatId(id)) return { name: $i18n.t('Temporary chat'), href: null };
 		if (isFolderSessionId(id)) {
 			const folderId = folderIdOf(id);
-			const folder = await getFolderById(localStorage.token, folderId).catch(() => null);
+			const folder = await getFolderById(sessionStorage.token, folderId).catch(() => null);
 			return { name: folder?.name ?? $i18n.t('Folder'), href: `/folders/${folderId}` };
 		}
 		if (isSavedChatId(id)) {
-			const chat = await getChatById(localStorage.token, id).catch(() => null);
+			const chat = await getChatById(sessionStorage.token, id).catch(() => null);
 			return chat
 				? { name: chat.title || $i18n.t('Untitled'), href: `/c/${id}` }
 				: { name: $i18n.t('Deleted chat'), href: null };

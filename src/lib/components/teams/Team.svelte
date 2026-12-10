@@ -148,7 +148,7 @@
 			members = null;
 			membersPage = 1;
 		}
-		const res = await getTeamById(localStorage.token, teamId).catch(() => null);
+		const res = await getTeamById(sessionStorage.token, teamId).catch(() => null);
 		if (!res) {
 			team = null;
 			notFound = true;
@@ -157,7 +157,7 @@
 		team = res;
 		items =
 			res.role || $user?.role === 'admin'
-				? await getTeamItems(localStorage.token, teamId).catch((error) => {
+				? await getTeamItems(sessionStorage.token, teamId).catch((error) => {
 						toast.error(`${error}`);
 						return null;
 					})
@@ -165,7 +165,7 @@
 	};
 
 	const loadMembers = async () => {
-		const res = await getTeamMembers(localStorage.token, id, query.trim(), membersPage).catch(
+		const res = await getTeamMembers(sessionStorage.token, id, query.trim(), membersPage).catch(
 			(error) => {
 				toast.error(`${error}`);
 				return null;
@@ -200,7 +200,7 @@
 	const saveIcon = async (icon: string | null) => {
 		if (!team) return;
 		const res = await run(() =>
-			updateTeamById(localStorage.token, team!.id, {
+			updateTeamById(sessionStorage.token, team!.id, {
 				name: team!.name,
 				description: team!.description,
 				meta: { icon }
@@ -213,7 +213,7 @@
 	const savePins = async (pins: TeamPin[]) => {
 		if (!team) return;
 		const res = await run(() =>
-			updateTeamById(localStorage.token, team!.id, {
+			updateTeamById(sessionStorage.token, team!.id, {
 				name: team!.name,
 				description: team!.description,
 				data: { pinned: pins }
@@ -227,7 +227,7 @@
 
 	const setArchived = async (archive: boolean) => {
 		const res = await run(() =>
-			archive ? archiveTeamById(localStorage.token, id) : restoreTeamById(localStorage.token, id)
+			archive ? archiveTeamById(sessionStorage.token, id) : restoreTeamById(sessionStorage.token, id)
 		);
 		if (res) setTeam(res);
 	};
@@ -239,17 +239,17 @@
 
 	const joinHandler = async () => {
 		if (!team) return;
-		const res = await run(() => joinTeamById(localStorage.token, team!.id));
+		const res = await run(() => joinTeamById(sessionStorage.token, team!.id));
 		if (!res) return;
 		// Joining also joins the teams above, so reload the user's teams rather than adding one.
-		const active = await getTeams(localStorage.token).catch(() => null);
+		const active = await getTeams(sessionStorage.token).catch(() => null);
 		if (active) teams.update((list) => [...active, ...list.filter((item) => item.archived_at)]);
 		await load(id);
 	};
 
 	const leaveHandler = async () => {
 		if (!team || !$user) return;
-		const res = await run(() => removeTeamMembers(localStorage.token, team!.id, [$user!.id]));
+		const res = await run(() => removeTeamMembers(sessionStorage.token, team!.id, [$user!.id]));
 		if (res) {
 			teams.update((list) => list.filter((item) => item.id !== team?.id));
 			goto('/');
@@ -258,7 +258,7 @@
 
 	const deleteHandler = async () => {
 		if (!team) return;
-		const res = await run(() => deleteTeamById(localStorage.token, team!.id));
+		const res = await run(() => deleteTeamById(sessionStorage.token, team!.id));
 		if (res) {
 			teams.update((list) => list.filter((item) => item.id !== team?.id));
 			goto('/');
@@ -270,11 +270,11 @@
 		name = name?.trim();
 		if (!name || !team) return toast.error($i18n.t('Folder name cannot be empty.'));
 		const teamId = team.id;
-		const folder = await run(() => createNewFolder(localStorage.token, { name, data, meta }));
+		const folder = await run(() => createNewFolder(sessionStorage.token, { name, data, meta }));
 		if (!folder) return null;
 		const shared = await run(() =>
 			updateFolderAccessById(
-				localStorage.token,
+				sessionStorage.token,
 				folder.id,
 				['read', 'write'].map((permission) => ({
 					principal_type: 'team',
@@ -560,7 +560,7 @@
 												on:change={(e) =>
 													changeMembers(() =>
 														setTeamMemberRole(
-															localStorage.token,
+															sessionStorage.token,
 															id,
 															[member.id],
 															(e.target as HTMLSelectElement).value as TeamRole
@@ -586,7 +586,7 @@
 											on:click={() =>
 												withListFocus(listElement, member.id, () =>
 													changeMembers(() =>
-														removeTeamMembers(localStorage.token, id, [member.id])
+														removeTeamMembers(sessionStorage.token, id, [member.id])
 													)
 												)}><XMark className="size-3.5" /></button
 										>

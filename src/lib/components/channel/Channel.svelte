@@ -209,9 +209,9 @@
 		typingUsers = [];
 		typingUsersTimeout = {};
 
-		const messagesRequest = getChannelMessages(localStorage.token, id, 0).catch(() => null);
+		const messagesRequest = getChannelMessages(sessionStorage.token, id, 0).catch(() => null);
 
-		channel = await getChannelById(localStorage.token, id).catch((error) => {
+		channel = await getChannelById(sessionStorage.token, id).catch((error) => {
 			return null;
 		});
 
@@ -389,7 +389,7 @@
 		await tick();
 		if (id === channel_id) scrollToBottom();
 
-		const res = await sendMessage(localStorage.token, channel_id, message).catch((error) => {
+		const res = await sendMessage(sessionStorage.token, channel_id, message).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -449,7 +449,7 @@
 
 		const previousIds = new Set(messages.map((message) => message.id));
 		const newestPreviousAt = messages.find((message) => !message.temp_id)?.created_at ?? 0;
-		const request = getChannelMessages(localStorage.token, channelId, 0).catch(() => null);
+		const request = getChannelMessages(sessionStorage.token, channelId, 0).catch(() => null);
 		loading = request;
 		const latest = await request;
 		if (request !== loading) return;
@@ -579,7 +579,7 @@
 			{channel}
 			onPin={pinHandler}
 			onUpdate={async () => {
-				channel = await getChannelById(localStorage.token, id).catch((error) => {
+				channel = await getChannelById(sessionStorage.token, id).catch((error) => {
 					return null;
 				});
 			}}
@@ -644,7 +644,7 @@
 									onPin={pinHandler}
 									onLoad={async () => {
 										const newMessages = await getChannelMessages(
-											localStorage.token,
+											sessionStorage.token,
 											id,
 											messages.length
 										);

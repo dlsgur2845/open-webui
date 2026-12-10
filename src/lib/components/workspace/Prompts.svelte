@@ -123,7 +123,7 @@
 			id: 'prompts-export',
 			label: $i18n.t('Export JSON'),
 			onClick: async () => {
-				const _prompts = await getPrompts(localStorage.token).catch((error) => {
+				const _prompts = await getPrompts(sessionStorage.token).catch((error) => {
 					toast.error(`${error}`);
 					return null;
 				});
@@ -191,7 +191,7 @@
 
 		try {
 			const res = await getPromptItems(
-				localStorage.token,
+				sessionStorage.token,
 				query,
 				viewOption,
 				selectedTag,
@@ -212,7 +212,7 @@
 				workspaceCounts.update((counts) => ({ ...counts, prompts: total }));
 
 				// get tags
-				const fetchedTags = await getPromptTags(localStorage.token).catch((error) => {
+				const fetchedTags = await getPromptTags(sessionStorage.token).catch((error) => {
 					if (!signal.aborted) toast.error(`${error}`);
 					return [];
 				});
@@ -267,7 +267,7 @@
 	};
 
 	const createPromptHandler = async (prompt: PromptDraft) => {
-		const res = await createNewPrompt(localStorage.token, prompt);
+		const res = await createNewPrompt(sessionStorage.token, prompt);
 
 		if (res) {
 			toast.success($i18n.t('Prompt created successfully'));
@@ -311,7 +311,7 @@
 	const deleteHandler = async (prompt) => {
 		const command = prompt.command;
 
-		const res = await deletePromptById(localStorage.token, prompt.id).catch((err) => {
+		const res = await deletePromptById(sessionStorage.token, prompt.id).catch((err) => {
 			toast.error(err);
 			return null;
 		});
@@ -453,7 +453,7 @@
 					console.log(savedPrompts);
 
 					for (const prompt of savedPrompts) {
-						await createNewPrompt(localStorage.token, {
+						await createNewPrompt(sessionStorage.token, {
 							command: prompt.command,
 							name: prompt.name,
 							content: prompt.content,
@@ -768,7 +768,7 @@
 															bind:state={prompt.is_active}
 															ariaLabel={$i18n.t('Enabled')}
 															on:change={async () => {
-																togglePromptById(localStorage.token, prompt.id);
+																togglePromptById(sessionStorage.token, prompt.id);
 															}}
 														/>
 													</Tooltip>

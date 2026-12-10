@@ -47,7 +47,7 @@
 		try {
 			const account = { url: url.trim(), username: username.trim(), password };
 			if (found === null) {
-				found = await discoverCalDAVCalendars(localStorage.token, account);
+				found = await discoverCalDAVCalendars(sessionStorage.token, account);
 				chosen = new Set(found.filter((c) => !c.connected).map((c) => c.url));
 				return;
 			}
@@ -56,7 +56,7 @@
 				toast.error($i18n.t('Choose at least one calendar'));
 				return;
 			}
-			const result = await connectCalDAVCalendars(localStorage.token, { ...account, calendars });
+			const result = await connectCalDAVCalendars(sessionStorage.token, { ...account, calendars });
 			if (result) {
 				toast.success($i18n.t('Calendar created'));
 				dispatch('created', result);

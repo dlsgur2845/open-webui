@@ -108,8 +108,8 @@
 		loadedTargets = true;
 		try {
 			const [eventResult, targetResult] = await Promise.allSettled([
-				getNotificationEvents(localStorage.token),
-				getNotificationTargets(localStorage.token)
+				getNotificationEvents(sessionStorage.token),
+				getNotificationTargets(sessionStorage.token)
 			]);
 
 			if (eventResult.status === 'fulfilled' && eventResult.value?.length) {
@@ -171,9 +171,9 @@
 			};
 
 			if (editingId) {
-				await updateNotificationTarget(localStorage.token, editingId, payload);
+				await updateNotificationTarget(sessionStorage.token, editingId, payload);
 			} else {
-				await createNotificationTarget(localStorage.token, payload);
+				await createNotificationTarget(sessionStorage.token, payload);
 			}
 
 			await loadTargets();
@@ -188,7 +188,7 @@
 
 	const patchTarget = async (target: NotificationTarget, patch: Partial<NotificationTarget>) => {
 		try {
-			await updateNotificationTarget(localStorage.token, target.id, patch);
+			await updateNotificationTarget(sessionStorage.token, target.id, patch);
 			await loadTargets();
 		} catch (error) {
 			toast.error(`${error}`);
@@ -197,7 +197,7 @@
 
 	const sendTest = async (target: NotificationTarget) => {
 		try {
-			await testNotificationTarget(localStorage.token, target.id);
+			await testNotificationTarget(sessionStorage.token, target.id);
 			toast.success($i18n.t('Test notification sent.'));
 		} catch (error) {
 			toast.error(`${error}`);
@@ -361,7 +361,7 @@
 											class="text-[0.625rem] text-base-400 transition-colors duration-100 hover:text-base-600 dark:hover:text-base-300"
 											type="button"
 											on:click={async () => {
-												await setDefaultNotificationTarget(localStorage.token, target.id);
+												await setDefaultNotificationTarget(sessionStorage.token, target.id);
 												await loadTargets();
 											}}
 										>
@@ -379,7 +379,7 @@
 										class="text-[0.625rem] text-base-400 transition-colors duration-100 hover:text-base-600 dark:hover:text-base-300"
 										type="button"
 										on:click={async () => {
-											await deleteNotificationTarget(localStorage.token, target.id);
+											await deleteNotificationTarget(sessionStorage.token, target.id);
 											await loadTargets();
 										}}
 									>

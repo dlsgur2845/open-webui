@@ -133,7 +133,7 @@
 			? resolveMachineTarget(
 					machineIdOf(folder.data) ?? null,
 					$machines ?? [],
-					localStorage.token,
+					sessionStorage.token,
 					{
 						chatId: folderSessionId(folder.id, $user.id)
 					}
@@ -161,7 +161,7 @@
 		try {
 			const results = await Promise.all(
 				Array.from({ length: pages }, (_, index) =>
-					getFolderNotes(localStorage.token, folderId, index + 1, itemQuery.trim())
+					getFolderNotes(sessionStorage.token, folderId, index + 1, itemQuery.trim())
 				)
 			);
 			// Only the unsearched first page is what the folder's cache shows next time.
@@ -217,7 +217,7 @@
 		const state = getFolderState(folderId);
 		automationsLoading = true;
 		try {
-			const folderAutomations = await getFolderAutomations(localStorage.token, folderId);
+			const folderAutomations = await getFolderAutomations(sessionStorage.token, folderId);
 			state.automations = folderAutomations;
 			if (folder?.id === folderId) automations = folderAutomations;
 		} catch (error) {
@@ -292,7 +292,7 @@
 			? hiddenTabs.filter((hidden) => hidden !== id)
 			: [...hiddenTabs, id];
 		settings.set({ ...$settings, folderTabHidden: next });
-		await updateUserSettings(localStorage.token, { ui: { folderTabHidden: next } });
+		await updateUserSettings(sessionStorage.token, { ui: { folderTabHidden: next } });
 	};
 
 	const sortableTabs = (node: HTMLElement) => {
@@ -314,7 +314,7 @@
 				const queue = [...visibleOrder];
 				const next = tabOrder.map((id) => (visibleOrder.includes(id) ? queue.shift()! : id));
 				settings.set({ ...$settings, folderTabOrder: next });
-				await updateUserSettings(localStorage.token, { ui: { folderTabOrder: next } });
+				await updateUserSettings(sessionStorage.token, { ui: { folderTabOrder: next } });
 			}
 		});
 		return { destroy: () => sortable.destroy() };
@@ -479,7 +479,7 @@
 		const folderId = folder.id;
 		iconSaving = true;
 		try {
-			const updated = await updateFolderById(localStorage.token, folderId, {
+			const updated = await updateFolderById(sessionStorage.token, folderId, {
 				meta: { icon: icon ?? '' }
 			});
 			if (!updated) return;
@@ -499,7 +499,7 @@
 		if (!folder?.id || readOnly) return;
 		const folderId = folder.id;
 		try {
-			const updated = await updateFolderById(localStorage.token, folderId, {
+			const updated = await updateFolderById(sessionStorage.token, folderId, {
 				data
 			});
 			if (!updated) return;
@@ -516,7 +516,7 @@
 	async function saveStatuses(statuses: StatusEntry[], reload = true) {
 		if (!folder?.id) return;
 		const folderId = folder.id;
-		const updated = await updateFolderById(localStorage.token, folderId, {
+		const updated = await updateFolderById(sessionStorage.token, folderId, {
 			meta: { statuses }
 		});
 		if (!updated) return;
@@ -861,7 +861,7 @@
 
 	const fetchPage = (id: string, page: number, key: GroupKey) =>
 		loadFolderChatPage(
-			localStorage.token,
+			sessionStorage.token,
 			id,
 			query(page, key),
 			true
@@ -886,8 +886,8 @@
 		const version = ++optionsGeneration;
 		try {
 			const [next, nextUsers] = await Promise.all([
-				getFolderTags(localStorage.token, id),
-				getFolderUsers(localStorage.token, id)
+				getFolderTags(sessionStorage.token, id),
+				getFolderUsers(sessionStorage.token, id)
 			]);
 			if (version === optionsGeneration) {
 				state.tags = next;
@@ -1181,8 +1181,8 @@
 			for (const [field, key] of changes) {
 				const value = key === 'none' ? null : key;
 				if (field === 'status')
-					await updateFolderChatStatus(localStorage.token, folderId, chat.id, value);
-				else await updateFolderChatPriority(localStorage.token, folderId, chat.id, value);
+					await updateFolderChatStatus(sessionStorage.token, folderId, chat.id, value);
+				else await updateFolderChatPriority(sessionStorage.token, folderId, chat.id, value);
 			}
 			markFolderChatsDirty(folderId);
 		} catch (failure) {
@@ -1455,10 +1455,10 @@
 		onNewNote={canUseNotes ? newNote : null}
 		bind:folderTabActions
 		onUpdate={async () => {
-			await Promise.all([refreshChatList(localStorage.token), refreshFolderChatLists(null)]);
+			await Promise.all([refreshChatList(sessionStorage.token), refreshFolderChatLists(null)]);
 		}}
 		onDelete={async (deletedFolder: { id: string }) => {
-			await Promise.all([refreshChatList(localStorage.token), refreshFolderChatLists(null)]);
+			await Promise.all([refreshChatList(sessionStorage.token), refreshFolderChatLists(null)]);
 			if ($selectedFolder?.id === deletedFolder.id) selectedFolder.set(null);
 		}}
 	/>

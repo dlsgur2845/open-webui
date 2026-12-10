@@ -137,7 +137,7 @@
 	const getUserList = async () => {
 		try {
 			const res = await getUsers(
-				localStorage.token,
+				sessionStorage.token,
 				query,
 				orderBy,
 				direction,
@@ -162,12 +162,12 @@
 		let res = null;
 
 		if (state === 'checked') {
-			res = await addUserToGroup(localStorage.token, groupId, [userId]).catch((error) => {
+			res = await addUserToGroup(sessionStorage.token, groupId, [userId]).catch((error) => {
 				toast.error(`${error}`);
 				return null;
 			});
 		} else {
-			res = await removeUserFromGroup(localStorage.token, groupId, [userId]).catch((error) => {
+			res = await removeUserFromGroup(sessionStorage.token, groupId, [userId]).catch((error) => {
 				toast.error(`${error}`);
 				return null;
 			});
@@ -189,7 +189,7 @@
 	};
 
 	const getExactUserIdByEmail = async ({ idx, email }: CsvImportRow) =>
-		getUsers(localStorage.token, email)
+		getUsers(sessionStorage.token, email)
 			.then((res) => {
 				const user = ((res?.users ?? []) as { id?: string; email?: string }[]).find(
 					(u) => u.email?.toLowerCase() === email
@@ -216,7 +216,7 @@
 	};
 
 	const addUserIdToCurrentGroup = async (userId: string) =>
-		addUserToGroup(localStorage.token, groupId, [userId]).catch((error) => {
+		addUserToGroup(sessionStorage.token, groupId, [userId]).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});

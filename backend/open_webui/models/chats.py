@@ -3059,6 +3059,47 @@ class ChatTable:
         except Exception:
             return False
 
+    async def delete_chats_older_than(self, days: int, db: AsyncSession | None = None) -> int:
+        """
+        Bulk-delete chats whose last update is older than the retention window
+        (data retention policy). Returns the number of deleted chats.
+
+        연관 데이터 정리는 delete_chats_by_user_id_and_folder_id 와 같은 목록을 따른다 —
+        업스트림이 채팅 연관 테이블을 추가하면 여기에도 반영할 것.
+        """
+        from open_webui.models.shared_chats import SharedChat as SharedChatTable
+
+        try:
+            async with get_async_db_context(db) as session:
+                cutoff_time = int(time.time()) - (days * 24 * 60 * 60)
+                old_chat_ids_stmt = select(Chat.id).filter(Chat.updated_at < cutoff_time)
+                # 내부 하위 채팅(하위 에이전트 실행 기록 등)은 목록에 보이지 않으므로 부모와 함께 지운다.
+                chat_ids_stmt = select(Chat.id).where(
+                    or_(
+                        Chat.updated_at < cutoff_time,
+                        and_(
+                            Chat.meta['internal'].as_boolean().is_(True),
+                            Chat.meta['parent_chat_id'].as_string().in_(old_chat_ids_stmt),
+                        ),
+                    ),
+                )
+
+                await session.execute(
+                    update(AutomationRun).filter(AutomationRun.chat_id.in_(chat_ids_stmt)).values(chat_id=None)
+                )
+                recipients = await delete_resource_comments('chat', chat_ids_stmt, db=session)
+                await session.execute(delete(ChatMessage).filter(ChatMessage.chat_id.in_(chat_ids_stmt)))
+                await delete_resource_tags('chat', chat_ids_stmt, session)
+                await session.execute(delete(SharedChatTable).filter(SharedChatTable.chat_id.in_(chat_ids_stmt)))
+                await session.execute(delete(ChatViewState).where(ChatViewState.chat_id.in_(chat_ids_stmt)))
+                result = await session.execute(delete(Chat).where(Chat.id.in_(chat_ids_stmt)))
+                await session.commit()
+                await emit_changes(recipients)
+                return result.rowcount or 0
+        except Exception:
+            log.exception('Failed to delete chats older than %s days', days)
+            return 0
+
     async def move_chats_by_folder_id(
         self,
         folder_id: str,

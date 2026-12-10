@@ -99,8 +99,8 @@
 		};
 		const res = await (
 			team
-				? updateTeamById(localStorage.token, team.id, form)
-				: createNewTeam(localStorage.token, form)
+				? updateTeamById(sessionStorage.token, team.id, form)
+				: createNewTeam(sessionStorage.token, form)
 		).catch((error) => {
 			toast.error(`${error}`);
 			return null;

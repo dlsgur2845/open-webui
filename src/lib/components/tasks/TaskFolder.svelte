@@ -22,8 +22,8 @@
 	// The folders the user can add tasks to: their own, and shared ones they can edit.
 	const load = async () => {
 		const [own, shared] = await Promise.all([
-			getFolders(localStorage.token).catch(() => []),
-			getSharedFolders(localStorage.token).catch(() => [])
+			getFolders(sessionStorage.token).catch(() => []),
+			getSharedFolders(sessionStorage.token).catch(() => [])
 		]);
 		const seen = new Set<string>();
 		options = [

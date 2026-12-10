@@ -251,7 +251,7 @@
 									on:click={() => {
 										showMenu = false;
 										if (choice.value !== current.value) {
-											setActivityView(localStorage.token, { [menu.key]: choice.value });
+											setActivityView(sessionStorage.token, { [menu.key]: choice.value });
 										}
 									}}
 								>

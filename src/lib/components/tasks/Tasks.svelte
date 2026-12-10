@@ -197,15 +197,15 @@
 		loading = true;
 		page = more ? page + 1 : 1;
 		if (!more) {
-			getTaskTags(localStorage.token, folder?.id ?? null)
+			getTaskTags(sessionStorage.token, folder?.id ?? null)
 				.then((tags) => (tagOptions = tags))
 				.catch(() => {});
 			if (folder)
-				getTaskAssignees(localStorage.token, folder.id)
+				getTaskAssignees(sessionStorage.token, folder.id)
 					.then((people) => (assigneeOptions = people))
 					.catch(() => {});
 		}
-		const result = await getTasks(localStorage.token, {
+		const result = await getTasks(sessionStorage.token, {
 			folder_id: folder?.id,
 			assigned_to_me: mine === 'assigned',
 			created_by_me: mine === 'created',
@@ -293,7 +293,7 @@
 
 	const update = async (task: Task, changes: TaskChanges, preview: Partial<Task> = {}) => {
 		replace({ ...task, ...changes, ...preview });
-		const next = await updateTaskById(localStorage.token, task.id, changes).catch((error) => {
+		const next = await updateTaskById(sessionStorage.token, task.id, changes).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});

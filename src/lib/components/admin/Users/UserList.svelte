@@ -72,7 +72,7 @@
 	let showUserPreviewModal = false;
 
 	const deleteUserHandler = async (id) => {
-		const res = await deleteUserById(localStorage.token, id).catch((error) => {
+		const res = await deleteUserById(sessionStorage.token, id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -122,7 +122,7 @@
 		const { signal } = searchController;
 		try {
 			const res = await getUsers(
-				localStorage.token,
+				sessionStorage.token,
 				query,
 				orderBy,
 				direction,
@@ -171,7 +171,7 @@
 	}
 
 	onMount(async () => {
-		groups = (await getGroups(localStorage.token).catch(() => null)) ?? [];
+		groups = (await getGroups(sessionStorage.token).catch(() => null)) ?? [];
 	});
 
 	onDestroy(() => {

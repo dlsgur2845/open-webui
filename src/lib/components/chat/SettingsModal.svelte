@@ -14,6 +14,7 @@
 	import type { SettingsModalRequest } from '$lib/stores';
 	import { getUserSettings, updateUserSettings } from '$lib/apis/users';
 	import { getBackendConfig } from '$lib/apis';
+	import SessionTimer from '$lib/components/layout/SessionTimer.svelte';
 
 	import Modal from '../common/Modal.svelte';
 	import Search from '../icons/Search.svelte';
@@ -65,7 +66,7 @@
 	};
 
 	const loadPersonalUiSettings = async () => {
-		const userSettings = await getUserSettings(localStorage.token, true).catch((error) => {
+		const userSettings = await getUserSettings(sessionStorage.token, true).catch((error) => {
 			console.error(error);
 			return null;
 		});
@@ -589,7 +590,7 @@
 	};
 
 	const saveSettings = async (updated: Record<string, any>) => {
-		const saved = await updateUserSettings(localStorage.token, {
+		const saved = await updateUserSettings(sessionStorage.token, {
 			ui: updated
 		}).catch((error) => {
 			toast.error(`${error}`);
@@ -1099,6 +1100,8 @@
 					{availableSettings.find((tab) => tab.id === selectedTab)?.title ?? ''}
 				</li>
 			</ol>
+			<!-- 로그아웃 타이머: 설정 화면(관리 설정 포함)은 화면 전체를 덮어 상단 바의 타이머를 가리므로 여기에도 놓는다 -->
+			<SessionTimer inline className="ms-auto" />
 		</nav>
 		<div
 			class="flex-1 min-h-0 overflow-hidden {fullWidthTabs.includes(selectedTab)

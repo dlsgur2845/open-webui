@@ -223,7 +223,7 @@
 		if (TTS_ENGINE === '') {
 			models = [];
 		} else {
-			const res = await _getModels(localStorage.token).catch((e) => {
+			const res = await _getModels(sessionStorage.token).catch((e) => {
 				toast.error(`${e}`);
 			});
 
@@ -251,7 +251,7 @@
 		} else {
 			voices = [];
 
-			const res = await _getVoices(localStorage.token).catch((e) => {
+			const res = await _getVoices(sessionStorage.token).catch((e) => {
 				toast.error(`${e}`);
 			});
 
@@ -289,7 +289,7 @@
 			return;
 		}
 
-		const res = await updateAudioConfig(localStorage.token, {
+		const res = await updateAudioConfig(sessionStorage.token, {
 			realtime: {
 				...realtime,
 				INPUT_PARAMS: realtimeInputParams,
@@ -346,7 +346,7 @@
 	};
 
 	onMount(async () => {
-		const res = await getAudioConfig(localStorage.token);
+		const res = await getAudioConfig(sessionStorage.token);
 
 		if (res) {
 			console.log(res);

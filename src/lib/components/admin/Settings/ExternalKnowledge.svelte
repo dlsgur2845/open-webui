@@ -242,11 +242,11 @@
 
 	const refresh = async () => {
 		const [connectionRes, knowledgeRes] = await Promise.all([
-			getExternalKnowledgeConnections(localStorage.token).catch((error) => {
+			getExternalKnowledgeConnections(sessionStorage.token).catch((error) => {
 				toast.error(`${error}`);
 				return null;
 			}),
-			searchKnowledgeBases(localStorage.token, null, null, 1, 'external').catch((error) => {
+			searchKnowledgeBases(sessionStorage.token, null, null, 1, 'external').catch((error) => {
 				toast.error(`${error}`);
 				return null;
 			})
@@ -351,7 +351,7 @@
 	const sourceFormIsValid = () => !!sourceForm.name.trim() && testFormIsValid();
 
 	const loadStoreOptions = async () => {
-		const res = await listExternalKnowledgeStores(localStorage.token, {
+		const res = await listExternalKnowledgeStores(sessionStorage.token, {
 			...(editingConnection?.id ? { connection_id: editingConnection.id } : {}),
 			connection: connectionPayload()
 		}).catch((error) => {
@@ -402,7 +402,7 @@
 
 		testing = true;
 		testResult = null;
-		const res = await testExternalKnowledgeSource(localStorage.token, {
+		const res = await testExternalKnowledgeSource(sessionStorage.token, {
 			...(editingConnection?.id ? { connection_id: editingConnection.id } : {}),
 			connection: connectionPayload(),
 			source: sourcePayload(),
@@ -435,7 +435,7 @@
 		}
 
 		creating = true;
-		const res = await createExternalKnowledgeSource(localStorage.token, {
+		const res = await createExternalKnowledgeSource(sessionStorage.token, {
 			name: sourceForm.name,
 			description: sourceForm.description,
 			connection: connectionPayload(),
@@ -471,7 +471,7 @@
 		}
 
 		creating = true;
-		const res = await updateExternalKnowledgeSource(localStorage.token, editingItem.id, {
+		const res = await updateExternalKnowledgeSource(sessionStorage.token, editingItem.id, {
 			name: sourceForm.name,
 			description: sourceForm.description,
 			connection: connectionPayload(),
@@ -506,8 +506,8 @@
 		};
 		const res = await (
 			editingConnection
-				? updateExternalKnowledgeConnection(localStorage.token, editingConnection.id, connection)
-				: createExternalKnowledgeConnection(localStorage.token, connection)
+				? updateExternalKnowledgeConnection(sessionStorage.token, editingConnection.id, connection)
+				: createExternalKnowledgeConnection(sessionStorage.token, connection)
 		).catch((error) => {
 			toast.error(`${error}`);
 			return null;
@@ -527,7 +527,7 @@
 
 		creating = true;
 		const res = await deleteExternalKnowledgeConnection(
-			localStorage.token,
+			sessionStorage.token,
 			editingConnection.id
 		).catch((error) => {
 			toast.error(`${error}`);
@@ -558,7 +558,7 @@
 	const toggleConnection = async (connection?: ExternalKnowledgeConnection) => {
 		if (!connection) return;
 
-		const res = await updateExternalKnowledgeConnection(localStorage.token, connection.id, {
+		const res = await updateExternalKnowledgeConnection(sessionStorage.token, connection.id, {
 			name: connection.name,
 			provider: connection.provider,
 			endpoint: connection.endpoint,
@@ -1130,7 +1130,7 @@
 									const item = editingItem;
 									creating = true;
 									try {
-										await updateKnowledgeAccessGrants(localStorage.token, item.id, grants);
+										await updateKnowledgeAccessGrants(sessionStorage.token, item.id, grants);
 										item.access_grants = structuredClone(grants);
 										if (editingItem === item) accessGrants = item.access_grants;
 										toast.success($i18n.t('Saved'));

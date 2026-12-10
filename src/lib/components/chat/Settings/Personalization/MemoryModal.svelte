@@ -35,8 +35,8 @@
 
 		const res = await (
 			edit
-				? updateMemoryById(localStorage.token, memory.id, content, type, path)
-				: addNewMemory(localStorage.token, content, type, path, folderId)
+				? updateMemoryById(sessionStorage.token, memory.id, content, type, path)
+				: addNewMemory(sessionStorage.token, content, type, path, folderId)
 		).catch((error) => {
 			toast.error(`${error}`);
 			return null;

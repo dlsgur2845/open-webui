@@ -487,7 +487,12 @@ async def count_anthropic_tokens(request: Request, form_data: dict, user: UserMo
                 requested_model=requested_model,
                 upstream_error=response_data,
             )
-            raise HTTPException(status_code=response.status, detail=response_data)
+            # Log the upstream error but return a generic message to the client
+            log.error(f'Anthropic count_tokens Error ({response.status}): {response_data}')
+            raise HTTPException(
+                status_code=response.status,
+                detail='An error occurred. Please contact the administrator.',
+            )
 
         input_tokens = response_data.get('input_tokens') if isinstance(response_data, dict) else None
         if isinstance(input_tokens, bool) or not isinstance(input_tokens, int) or input_tokens < 0:
@@ -612,23 +617,15 @@ async def speech(request: Request, user=Depends(get_verified_user)):
             return FileResponse(file_path)
 
         except Exception as e:
+            # Log the original error but return a generic message to the client
             log.exception(e)
-
-            detail = None
-            if r is not None:
-                try:
-                    res = await r.json(loads=JSONCodec.loads)
-                    if 'error' in res:
-                        detail = f'External: {res["error"]}'
-                except Exception:
-                    detail = f'External: {e}'
 
             # LICENSE covers this Open WebUI error identifier.
             # Do not alter, remove, obscure, or replace it except as LICENSE permits:
             # https://docs.openwebui.com/license.
             raise HTTPException(
                 status_code=r.status if r else 500,
-                detail=detail if detail else 'Open WebUI: Server Connection Error',
+                detail='Open WebUI: Server Connection Error',
             )
 
     except ValueError:
@@ -1072,18 +1069,19 @@ async def verify_connection(
                     response_data = await r.text()
 
                 if r.status != 200:
+                    # Verification failures are reported with a unified 400 status
                     if isinstance(response_data, (dict, list)):
-                        return JSONResponse(status_code=r.status, content=response_data)
+                        return JSONResponse(status_code=400, content=response_data)
                     else:
-                        return PlainTextResponse(status_code=r.status, content=response_data)
+                        return PlainTextResponse(status_code=400, content=response_data)
 
                 return response_data
         elif is_anthropic_url(url):
             result = await get_anthropic_models(url, key)
             if result is None:
-                raise HTTPException(status_code=500, detail=ERROR_MESSAGES.SERVER_CONNECTION_ERROR)
+                raise HTTPException(status_code=400, detail=ERROR_MESSAGES.SERVER_CONNECTION_ERROR)
             if 'error' in result:
-                raise HTTPException(status_code=500, detail=result['error'])
+                raise HTTPException(status_code=400, detail=result['error'])
             return result
         else:
             async with session.get(
@@ -1099,10 +1097,11 @@ async def verify_connection(
                     response_data = await r.text()
 
                 if r.status != 200:
+                    # Verification failures are reported with a unified 400 status
                     if isinstance(response_data, (dict, list)):
-                        return JSONResponse(status_code=r.status, content=response_data)
+                        return JSONResponse(status_code=400, content=response_data)
                     else:
-                        return PlainTextResponse(status_code=r.status, content=response_data)
+                        return PlainTextResponse(status_code=400, content=response_data)
 
                 return response_data
 
@@ -1684,7 +1683,12 @@ async def generate_chat_completion(
                         requested_model=requested_model,
                         upstream_error=error_json,
                     )
-                    return JSONResponse(status_code=r.status, content=error_json, headers=retry_headers)
+                    # Do not expose the upstream error body to the client
+                    return JSONResponse(
+                        status_code=r.status,
+                        content={'detail': 'An error occurred. Please contact the administrator.'},
+                        headers=retry_headers,
+                    )
                 except JSONCodec.JSONDecodeError:
                     await publish_model_provider_request_failed(
                         request,
@@ -1698,7 +1702,7 @@ async def generate_chat_completion(
                     )
                     return JSONResponse(
                         status_code=r.status,
-                        content={'error': {'message': error_body, 'code': r.status}},
+                        content={'detail': 'An error occurred. Please contact the administrator.'},
                         headers=retry_headers,
                     )
 
@@ -1727,10 +1731,13 @@ async def generate_chat_completion(
                     requested_model=requested_model,
                     upstream_error=response,
                 )
-                if isinstance(response, (dict, list)):
-                    return JSONResponse(status_code=r.status, content=response, headers=retry_headers)
-                else:
-                    return PlainTextResponse(status_code=r.status, content=response, headers=retry_headers)
+                # Log the upstream error but return a generic message to the client
+                log.error(f'OpenAI Error ({r.status}): {response}')
+                return JSONResponse(
+                    status_code=r.status,
+                    content={'detail': 'An error occurred. Please contact the administrator.'},
+                    headers=retry_headers,
+                )
 
             # Convert Responses API result to simple format
             if is_responses and isinstance(response, dict):
@@ -1817,6 +1824,15 @@ async def embeddings(request: Request, form_data: dict, user):
         )
 
         if 'text/event-stream' in r.headers.get('Content-Type', ''):
+            if r.status >= 400:
+                # 오류 상태인데 SSE 로 온 본문은 그대로 흘려보내지 않는다 (외부 서버 오류 원문은 로그에만)
+                error_body = await r.text()
+                log.error('Provider returned HTTP %d with SSE content-type: %s', r.status, error_body[:1000])
+                return JSONResponse(
+                    status_code=r.status,
+                    content={'detail': 'An error occurred. Please contact the administrator.'},
+                    headers={k: v for k, v in r.headers.items() if k.lower() in ('retry-after', 'retry-after-ms')},
+                )
             streaming = True
             return StreamingResponse(
                 stream_wrapper(r, passthrough=True),
@@ -1841,10 +1857,13 @@ async def embeddings(request: Request, form_data: dict, user):
                     requested_model=requested_model,
                     upstream_error=response_data,
                 )
-                if isinstance(response_data, (dict, list)):
-                    return JSONResponse(status_code=r.status, content=response_data, headers=retry_headers)
-                else:
-                    return PlainTextResponse(status_code=r.status, content=response_data, headers=retry_headers)
+                # Log the upstream error but return a generic message to the client
+                log.error(f'OpenAI Error ({r.status}): {response_data}')
+                return JSONResponse(
+                    status_code=r.status,
+                    content={'detail': 'An error occurred. Please contact the administrator.'},
+                    headers=retry_headers,
+                )
 
             return response_data
     except Exception as e:
@@ -1947,6 +1966,15 @@ async def responses(
 
         # Check if response is SSE
         if 'text/event-stream' in r.headers.get('Content-Type', ''):
+            if r.status >= 400:
+                # 오류 상태인데 SSE 로 온 본문은 그대로 흘려보내지 않는다 (외부 서버 오류 원문은 로그에만)
+                error_body = await r.text()
+                log.error('Provider returned HTTP %d with SSE content-type: %s', r.status, error_body[:1000])
+                return JSONResponse(
+                    status_code=r.status,
+                    content={'detail': 'An error occurred. Please contact the administrator.'},
+                    headers={k: v for k, v in r.headers.items() if k.lower() in ('retry-after', 'retry-after-ms')},
+                )
             streaming = True
             return StreamingResponse(
                 stream_wrapper(r, passthrough=True),
@@ -1971,10 +1999,13 @@ async def responses(
                     requested_model=payload.get('model'),
                     upstream_error=response_data,
                 )
-                if isinstance(response_data, (dict, list)):
-                    return JSONResponse(status_code=r.status, content=response_data, headers=retry_headers)
-                else:
-                    return PlainTextResponse(status_code=r.status, content=response_data, headers=retry_headers)
+                # Log the upstream error but return a generic message to the client
+                log.error(f'OpenAI Error ({r.status}): {response_data}')
+                return JSONResponse(
+                    status_code=r.status,
+                    content={'detail': 'An error occurred. Please contact the administrator.'},
+                    headers=retry_headers,
+                )
 
             return response_data
 
@@ -2071,6 +2102,15 @@ async def proxy(path: str, request: Request, user=Depends(get_verified_user)):
 
         # Check if response is SSE
         if 'text/event-stream' in r.headers.get('Content-Type', ''):
+            if r.status >= 400:
+                # 오류 상태인데 SSE 로 온 본문은 그대로 흘려보내지 않는다 (외부 서버 오류 원문은 로그에만)
+                error_body = await r.text()
+                log.error('Provider returned HTTP %d with SSE content-type: %s', r.status, error_body[:1000])
+                return JSONResponse(
+                    status_code=r.status,
+                    content={'detail': 'An error occurred. Please contact the administrator.'},
+                    headers={k: v for k, v in r.headers.items() if k.lower() in ('retry-after', 'retry-after-ms')},
+                )
             streaming = True
             return StreamingResponse(
                 stream_wrapper(r, passthrough=True),
@@ -2095,10 +2135,13 @@ async def proxy(path: str, request: Request, user=Depends(get_verified_user)):
                     requested_model=model_id,
                     upstream_error=response_data,
                 )
-                if isinstance(response_data, (dict, list)):
-                    return JSONResponse(status_code=r.status, content=response_data, headers=retry_headers)
-                else:
-                    return PlainTextResponse(status_code=r.status, content=response_data, headers=retry_headers)
+                # Log the upstream error but return a generic message to the client
+                log.error(f'OpenAI Error ({r.status}): {response_data}')
+                return JSONResponse(
+                    status_code=r.status,
+                    content={'detail': 'An error occurred. Please contact the administrator.'},
+                    headers=retry_headers,
+                )
 
             return response_data
 

@@ -32,12 +32,20 @@ export const uploadFile = async (
 		body: data
 	})
 		.then(async (res) => {
-			if (!res.ok)
-				throw await res.json().catch(() => ({ detail: `Unable to upload file (${res.status})` }));
+			if (!res.ok) {
+				let errorData;
+				try {
+					errorData = await res.json();
+				} catch {
+					// JSON 이 아닌 응답(프록시의 HTML 오류 등): 원문 대신 고정 문구와 상태 코드만 보여 준다 (413 = 크기 제한)
+					throw { detail: `서버 오류가 발생했습니다. 관리자에게 문의하세요. (${res.status})` };
+				}
+				throw errorData;
+			}
 			return res.json();
 		})
 		.catch((err) => {
-			error = err.detail || err.message;
+			error = err.detail || err.message || '파일 업로드 중 오류가 발생했습니다.';
 			console.error(err);
 			return null;
 		});

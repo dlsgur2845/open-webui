@@ -68,7 +68,7 @@
 			else if (VIDEO_EXTS.has(ext)) fileVideoUrl = url;
 			else if (AUDIO_EXTS.has(ext)) fileAudioUrl = url;
 			if (fileVideoUrl || fileAudioUrl) {
-				const file = await getFileById(localStorage.token, id).catch(() => null);
+				const file = await getFileById(sessionStorage.token, id).catch(() => null);
 				if (fileId === id) fileText = file?.data?.content ?? '';
 			}
 			if (fileImageUrl || fileVideoUrl || fileAudioUrl) return;
@@ -98,7 +98,7 @@
 			}
 		} catch (e) {
 			console.error(e);
-			const file = await getFileById(localStorage.token, id).catch(() => null);
+			const file = await getFileById(sessionStorage.token, id).catch(() => null);
 			if (fileId === id) fileText = file?.data?.content ?? '';
 		} finally {
 			if (fileId === id) fileLoading = false;

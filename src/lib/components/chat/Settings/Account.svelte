@@ -156,7 +156,7 @@
 
 	const saveBanner = async () => {
 		if (!bannerFile && bannerUrl === savedBannerUrl) return true;
-		const res = await updateUserBanner(localStorage.token, bannerFile).catch((error) => {
+		const res = await updateUserBanner(sessionStorage.token, bannerFile).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -282,19 +282,19 @@
 			}
 		}
 
-		const updatedUser = await updateUserProfile(localStorage.token, {
+		const updatedUser = await updateUserProfile(sessionStorage.token, {
 			name: name,
 			profile_image_url: profileImageUrl,
 			bio: bio ? bio : null,
 			gender: gender ? gender : null,
 			date_of_birth: dateOfBirth ? dateOfBirth : null
 		}).catch((error) => {
-			toast.error(`${error}`);
+			toast.error($i18n.t('Something went wrong. Please contact administrator.'));
 		});
 
 		const bannerSaved = await saveBanner();
 
-		const variablesRes = await updateUserVariables(localStorage.token, variables).catch((error) => {
+		const variablesRes = await updateUserVariables(sessionStorage.token, variables).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -302,8 +302,8 @@
 		if (updatedUser && bannerSaved && variablesRes) {
 			setVariableRows(variablesRes.variables ?? {});
 			// Get Session User Info
-			const sessionUser = await getSessionUser(localStorage.token).catch((error) => {
-				toast.error(`${error}`);
+			const sessionUser = await getSessionUser(sessionStorage.token).catch((error) => {
+				toast.error($i18n.t('Something went wrong. Please contact administrator.'));
 				return null;
 			});
 
@@ -314,7 +314,7 @@
 	};
 
 	const createAPIKeyHandler = async () => {
-		APIKey = await createAPIKey(localStorage.token);
+		APIKey = await createAPIKey(sessionStorage.token);
 		APIKeyRevealed = !!APIKey;
 		if (APIKey) {
 			toast.success($i18n.t('API Key created.'));
@@ -324,7 +324,7 @@
 	};
 
 	const deleteAPIKeyHandler = async () => {
-		const res = await deleteAPIKey(localStorage.token).catch((error) => {
+		const res = await deleteAPIKey(sessionStorage.token).catch((error) => {
 			toast.error(`${error}`);
 			return false;
 		});
@@ -341,8 +341,8 @@
 		params = { ...params, ...$settings.params };
 		params.stop = $settings?.params?.stop ? ($settings?.params?.stop ?? []).join(',') : null;
 
-		const user = await getSessionUser(localStorage.token).catch((error) => {
-			toast.error(`${error}`);
+		const user = await getSessionUser(sessionStorage.token).catch((error) => {
+			toast.error($i18n.t('Something went wrong. Please contact administrator.'));
 			return null;
 		});
 
@@ -358,7 +358,7 @@
 			dateOfBirth = user?.date_of_birth ?? '';
 		}
 
-		const userVariables = await getUserVariables(localStorage.token).catch((error) => {
+		const userVariables = await getUserVariables(sessionStorage.token).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -370,7 +370,7 @@
 			($config?.features?.enable_api_keys ?? true) &&
 			(user?.role === 'admin' || (user?.permissions?.features?.api_keys ?? false))
 		) {
-			APIKey = await getAPIKey(localStorage.token).catch((error) => {
+			APIKey = await getAPIKey(sessionStorage.token).catch((error) => {
 				console.log(error);
 				return '';
 			});
@@ -428,58 +428,61 @@
 				/>
 			</UserSettingField>
 
-			<UserSettingField
-				label={$i18n.t('settings.personal.account.gender.label')}
-				description={$i18n.t('settings.personal.account.gender.description')}
-			>
-				<SettingsSelect
-					bind:value={_gender}
-					autocomplete="sex"
-					className="w-full"
-					ariaLabel={$i18n.t('settings.personal.account.gender.label')}
-					on:change={() => {
-						console.log(_gender);
-
-						if (_gender === 'custom') {
-							// Handle custom gender input
-							gender = '';
-						} else {
-							gender = _gender;
-						}
-					}}
+			<!-- 성별·생년월일 입력은 서버 토글(ENABLE_USER_PERSONAL_INFO)로 숨길 수 있다 -->
+			{#if $config?.features?.enable_user_personal_info ?? true}
+				<UserSettingField
+					label={$i18n.t('settings.personal.account.gender.label')}
+					description={$i18n.t('settings.personal.account.gender.description')}
 				>
-					<option value="" selected>{$i18n.t('Prefer not to say')}</option>
-					<option value="male">{$i18n.t('Male')}</option>
-					<option value="female">{$i18n.t('Female')}</option>
-					<option value="custom">{$i18n.t('Custom')}</option>
-				</SettingsSelect>
-
-				{#if _gender === 'custom'}
-					<input
-						class="mt-1 {inputClass}"
-						type="text"
-						required
-						aria-label={$i18n.t('Custom Gender')}
-						placeholder={$i18n.t('Enter your gender')}
-						bind:value={gender}
+					<SettingsSelect
+						bind:value={_gender}
 						autocomplete="sex"
-					/>
-				{/if}
-			</UserSettingField>
+						className="w-full"
+						ariaLabel={$i18n.t('settings.personal.account.gender.label')}
+						on:change={() => {
+							console.log(_gender);
 
-			<UserSettingField
-				label={$i18n.t('settings.personal.account.birthDate.label')}
-				description={$i18n.t('settings.personal.account.birthDate.description')}
-			>
-				<input
-					class="{inputClass} dark:scheme-dark"
-					type="date"
-					max={new Date().toISOString().slice(0, 10)}
-					aria-label={$i18n.t('settings.personal.account.birthDate.label')}
-					bind:value={dateOfBirth}
-					autocomplete="bday"
-				/>
-			</UserSettingField>
+							if (_gender === 'custom') {
+								// Handle custom gender input
+								gender = '';
+							} else {
+								gender = _gender;
+							}
+						}}
+					>
+						<option value="" selected>{$i18n.t('Prefer not to say')}</option>
+						<option value="male">{$i18n.t('Male')}</option>
+						<option value="female">{$i18n.t('Female')}</option>
+						<option value="custom">{$i18n.t('Custom')}</option>
+					</SettingsSelect>
+
+					{#if _gender === 'custom'}
+						<input
+							class="mt-1 {inputClass}"
+							type="text"
+							required
+							aria-label={$i18n.t('Custom Gender')}
+							placeholder={$i18n.t('Enter your gender')}
+							bind:value={gender}
+							autocomplete="sex"
+						/>
+					{/if}
+				</UserSettingField>
+
+				<UserSettingField
+					label={$i18n.t('settings.personal.account.birthDate.label')}
+					description={$i18n.t('settings.personal.account.birthDate.description')}
+				>
+					<input
+						class="{inputClass} dark:scheme-dark"
+						type="date"
+						max={new Date().toISOString().slice(0, 10)}
+						aria-label={$i18n.t('settings.personal.account.birthDate.label')}
+						bind:value={dateOfBirth}
+						autocomplete="bday"
+					/>
+				</UserSettingField>
+			{/if}
 
 			<ModelSettingsSection label={$i18n.t('Advanced')}>
 				<div class="flex flex-col">
@@ -594,7 +597,7 @@
 									<SensitiveInput
 										variant="settings"
 										placeholder={$i18n.t('settings.personal.account.jwtToken.label')}
-										value={localStorage.token}
+										value={sessionStorage.token}
 										readOnly={true}
 									/>
 
@@ -603,7 +606,7 @@
 										class="ms-1.5 rounded-sm px-1.5 py-1 text-base-500 transition hover:text-base-700 dark:hover:text-base-300"
 										aria-label={$i18n.t('Copy Token')}
 										on:click={() => {
-											copyToClipboard(localStorage.token);
+											copyToClipboard(sessionStorage.token);
 											JWTTokenCopied = true;
 											setTimeout(() => {
 												JWTTokenCopied = false;

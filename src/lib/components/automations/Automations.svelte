@@ -134,7 +134,7 @@
 		loading = true;
 		try {
 			const res = await getAutomationItems(
-				localStorage.token,
+				sessionStorage.token,
 				query,
 				statusFilter,
 				page,
@@ -158,20 +158,20 @@
 
 	const ensureFolders = async () => {
 		if (foldersLoaded || ($folders ?? []).length > 0) return;
-		const res = await getFolders(localStorage.token).catch(() => null);
+		const res = await getFolders(sessionStorage.token).catch(() => null);
 		if (res) folders.set(res);
 		foldersLoaded = true;
 	};
 
 	const ensureChannels = async () => {
 		if (channelsLoaded || ($channels ?? []).length > 0) return;
-		const res = await getChannels(localStorage.token).catch(() => null);
+		const res = await getChannels(sessionStorage.token).catch(() => null);
 		if (res) channels.set(res);
 		channelsLoaded = true;
 	};
 
 	const toggleHandler = async (automation: AutomationResponse) => {
-		const res = await toggleAutomationById(localStorage.token, automation.id).catch((err) => {
+		const res = await toggleAutomationById(sessionStorage.token, automation.id).catch((err) => {
 			toast.error(`${err}`);
 			return null;
 		});
@@ -194,7 +194,7 @@
 		if (targets.length === 0) return;
 
 		try {
-			await Promise.all(targets.map((a) => toggleAutomationById(localStorage.token, a.id)));
+			await Promise.all(targets.map((a) => toggleAutomationById(sessionStorage.token, a.id)));
 			if (statusFilter !== 'all') page = 1;
 			await getAutomationList();
 		} catch (err) {
@@ -220,7 +220,7 @@
 	};
 
 	const run = async (automation: AutomationResponse, variables?: Record<string, any>) => {
-		const res = await runAutomationById(localStorage.token, automation.id, variables).catch(
+		const res = await runAutomationById(sessionStorage.token, automation.id, variables).catch(
 			(err) => {
 				toast.error(`${err}`);
 				return null;
@@ -232,7 +232,7 @@
 	};
 
 	const deleteHandler = async (automation: AutomationResponse) => {
-		const res = await deleteAutomationById(localStorage.token, automation.id).catch((err) => {
+		const res = await deleteAutomationById(sessionStorage.token, automation.id).catch((err) => {
 			toast.error(`${err}`);
 			return null;
 		});
@@ -279,7 +279,7 @@
 
 		do {
 			const res = await getAutomationItems(
-				localStorage.token,
+				sessionStorage.token,
 				query,
 				status,
 				currentPage,
@@ -334,7 +334,7 @@
 		const validFolderIds = new Set(($folders ?? []).map((folder) => folder.id));
 
 		for (const automation of automationItems) {
-			await createAutomation(localStorage.token, {
+			await createAutomation(sessionStorage.token, {
 				name: automation.name,
 				folder_id: validFolderIds.has(automation.folder_id) ? automation.folder_id : null,
 				data: automation.data,

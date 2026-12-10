@@ -148,7 +148,7 @@
 	const loadUsage = async () => {
 		loading = true;
 		try {
-			usage = await getUserUsage(localStorage.token);
+			usage = await getUserUsage(sessionStorage.token);
 		} catch (error) {
 			console.error('Usage load failed:', error);
 			usage = null;
@@ -161,7 +161,7 @@
 		exporting = true;
 		const year = exportYear;
 		try {
-			exportUsage = await getUserUsage(localStorage.token, {
+			exportUsage = await getUserUsage(sessionStorage.token, {
 				startDate: new Date(year, 0, 1).getTime() / 1000,
 				endDate: new Date(year + 1, 0, 1).getTime() / 1000 - 1
 			});

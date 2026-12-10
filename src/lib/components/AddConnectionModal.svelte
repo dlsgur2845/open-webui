@@ -119,7 +119,7 @@
 			}
 		}
 
-		const res = await verifyOllamaConnection(localStorage.token, {
+		const res = await verifyOllamaConnection(sessionStorage.token, {
 			url,
 			key,
 			config: {
@@ -156,7 +156,7 @@
 			}
 		}
 
-		const res = await verifyOpenAIConnection(localStorage.token, {
+		const res = await verifyOpenAIConnection(sessionStorage.token, {
 			url,
 			key,
 			config: {
@@ -260,7 +260,7 @@
 		if (profileImageUrl.startsWith('data:')) {
 			const blob = await (await fetch(profileImageUrl)).blob();
 			const uploaded = await uploadFile(
-				localStorage.token,
+				sessionStorage.token,
 				new File([blob], `profile.${blob.type.split('/')[1]}`, { type: blob.type }),
 				null,
 				false,

@@ -95,7 +95,7 @@
 	};
 
 	const downloadFunctions = async () => {
-		const _functions = await exportFunctions(localStorage.token).catch((error) => {
+		const _functions = await exportFunctions(sessionStorage.token).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -160,7 +160,7 @@
 	let editor: { func: any; edit: boolean; clone: boolean } | null = null;
 
 	const openFunction = async (func: { id: string }) => {
-		const item = await getFunctionById(localStorage.token, func.id).catch((error) => {
+		const item = await getFunctionById(sessionStorage.token, func.id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -168,9 +168,9 @@
 	};
 
 	const refreshFunctions = async () => {
-		functions = await getFunctionList(localStorage.token).catch(() => functions);
-		_functions.set(await getFunctions(localStorage.token));
-		models.set(await getModels(localStorage.token, false, true));
+		functions = await getFunctionList(sessionStorage.token).catch(() => functions);
+		_functions.set(await getFunctions(sessionStorage.token));
+		models.set(await getModels(sessionStorage.token, false, true));
 	};
 
 	const saveHandler = async (data: any) => {
@@ -201,8 +201,8 @@
 		};
 		const res = await (
 			editingId
-				? updateFunctionById(localStorage.token, editingId, body)
-				: createNewFunction(localStorage.token, body)
+				? updateFunctionById(sessionStorage.token, editingId, body)
+				: createNewFunction(sessionStorage.token, body)
 		).catch((error) => {
 			toast.error(`${error}`);
 			return null;
@@ -232,7 +232,7 @@
 		return target instanceof Element && !!target.closest('button, a, input, [role="menu"]');
 	};
 	const shareHandler = async (func) => {
-		const item = await getFunctionById(localStorage.token, func.id).catch((error) => {
+		const item = await getFunctionById(sessionStorage.token, func.id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -262,7 +262,7 @@
 	};
 
 	const cloneHandler = async (func) => {
-		const _function = await getFunctionById(localStorage.token, func.id).catch((error) => {
+		const _function = await getFunctionById(sessionStorage.token, func.id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -281,7 +281,7 @@
 	};
 
 	const exportHandler = async (func) => {
-		const _function = await getFunctionById(localStorage.token, func.id).catch((error) => {
+		const _function = await getFunctionById(sessionStorage.token, func.id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -295,7 +295,7 @@
 	};
 
 	const deleteHandler = async (func) => {
-		const res = await deleteFunctionById(localStorage.token, func.id).catch((error) => {
+		const res = await deleteFunctionById(sessionStorage.token, func.id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -304,13 +304,13 @@
 			toast.success($i18n.t('Function deleted successfully'));
 			functions = functions.filter((f) => f.id !== func.id);
 
-			_functions.set(await getFunctions(localStorage.token));
-			models.set(await getModels(localStorage.token, false, true));
+			_functions.set(await getFunctions(sessionStorage.token));
+			models.set(await getModels(sessionStorage.token, false, true));
 		}
 	};
 
 	const toggleGlobalHandler = async (func) => {
-		const res = await toggleGlobalById(localStorage.token, func.id).catch((error) => {
+		const res = await toggleGlobalById(sessionStorage.token, func.id).catch((error) => {
 			toast.error(`${error}`);
 		});
 
@@ -325,8 +325,8 @@
 					: toast.success($i18n.t('Function is now globally disabled'));
 			}
 
-			_functions.set(await getFunctions(localStorage.token));
-			models.set(await getModels(localStorage.token, false, true));
+			_functions.set(await getFunctions(sessionStorage.token));
+			models.set(await getModels(sessionStorage.token, false, true));
 		}
 	};
 
@@ -361,7 +361,7 @@
 
 	onMount(async () => {
 		viewOption = localStorage?.workspaceViewOption || '';
-		functions = await getFunctionList(localStorage.token).catch((error) => {
+		functions = await getFunctionList(sessionStorage.token).catch((error) => {
 			toast.error(`${error}`);
 			return [];
 		});
@@ -422,7 +422,7 @@
 <ImportModal
 	bind:show={showImportModal}
 	loadUrlHandler={async (url) => {
-		return await loadFunctionByUrl(localStorage.token, url);
+		return await loadFunctionByUrl(sessionStorage.token, url);
 	}}
 	onImport={(func) => {
 		editor = { func, edit: false, clone: true };
@@ -778,8 +778,8 @@
 													bind:state={func.is_active}
 													ariaLabel={$i18n.t('Enabled')}
 													on:change={async () => {
-														toggleFunctionById(localStorage.token, func.id);
-														models.set(await getModels(localStorage.token, false, true));
+														toggleFunctionById(sessionStorage.token, func.id);
+														models.set(await getModels(sessionStorage.token, false, true));
 													}}
 												/>
 											</Tooltip>
@@ -837,7 +837,7 @@
 		meta={selectedFunction?.meta}
 		on:save={async () => {
 			await tick();
-			models.set(await getModels(localStorage.token, false, true));
+			models.set(await getModels(sessionStorage.token, false, true));
 		}}
 	/>
 
@@ -856,7 +856,7 @@
 						func = func.function;
 					}
 
-					const res = await createNewFunction(localStorage.token, func).catch((error) => {
+					const res = await createNewFunction(sessionStorage.token, func).catch((error) => {
 						toast.error(`${error}`);
 						return null;
 					});
@@ -864,9 +864,9 @@
 				}
 
 				if (imported) toast.success($i18n.t('Functions imported successfully'));
-				functions = await getFunctionList(localStorage.token);
-				_functions.set(await getFunctions(localStorage.token));
-				models.set(await getModels(localStorage.token, false, true));
+				functions = await getFunctionList(sessionStorage.token);
+				_functions.set(await getFunctions(sessionStorage.token));
+				models.set(await getModels(sessionStorage.token, false, true));
 				importFiles = null;
 				functionsImportInputElement.value = '';
 			};

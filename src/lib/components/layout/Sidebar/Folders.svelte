@@ -154,7 +154,7 @@
 	};
 
 	const moveFolder = async (id: string, parentId: string | null) => {
-		const res = await updateFolderParentIdById(localStorage.token, id, parentId).catch((error) => {
+		const res = await updateFolderParentIdById(sessionStorage.token, id, parentId).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});

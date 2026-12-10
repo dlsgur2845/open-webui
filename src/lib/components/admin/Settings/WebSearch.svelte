@@ -231,7 +231,7 @@
 					? JSON.parse(webConfig.LINKUP_SEARCH_PARAMS)
 					: (webConfig.LINKUP_SEARCH_PARAMS ?? {});
 
-			res = await updateRAGConfig(localStorage.token, {
+			res = await updateRAGConfig(sessionStorage.token, {
 				web: {
 					...webConfig,
 					EXA_MAX_CONTENT_LENGTH: webConfig.EXA_MAX_CONTENT_LENGTH ?? null,
@@ -264,7 +264,7 @@
 	};
 
 	onMount(async () => {
-		const res = await getRAGConfig(localStorage.token);
+		const res = await getRAGConfig(sessionStorage.token);
 
 		if (res) {
 			webConfig = res.web;

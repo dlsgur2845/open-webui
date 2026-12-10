@@ -75,22 +75,23 @@
 		try {
 			const cleaned = entriesToI18n(uiI18nEntries, await loadBundledResource('en-US'));
 			const [res, savedVisibility] = await Promise.all([
-				updateAdminConfig(localStorage.token, {
+				updateAdminConfig(sessionStorage.token, {
 					...adminConfig,
 					DEFAULT_INTERFACE_SETTINGS: defaultInterfaceSettings,
 					I18N: cleaned
 				}),
-				setInterfaceVisibility(localStorage.token, visibility)
+				setInterfaceVisibility(sessionStorage.token, visibility)
 			]);
 			if (!res) throw new Error($i18n.t('Failed to update settings'));
 			if (res.sessions_revoked) {
 				localStorage.removeItem('token');
+				sessionStorage.removeItem('token');
 				window.location.href = '/auth?state=logout&form=signin';
 				return;
 			}
 			visibility = savedVisibility;
 			await updateI18n(res.I18N ?? cleaned);
-			_banners.set(await setBanners(localStorage.token, banners));
+			_banners.set(await setBanners(sessionStorage.token, banners));
 			await config.set(await getBackendConfig());
 			await tick();
 			savedConfig = structuredClone(settings);
@@ -109,7 +110,7 @@
 	};
 
 	onMount(async () => {
-		adminConfig = await getAdminConfig(localStorage.token);
+		adminConfig = await getAdminConfig(sessionStorage.token);
 		defaultInterfaceSettings = getDefaultInterfaceSettings();
 		uiI18nEntries = i18nToEntries(adminConfig.I18N ?? {});
 

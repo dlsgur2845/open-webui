@@ -6,12 +6,13 @@ import hashlib
 import hmac
 import logging
 import os
+import re
 import time
 import uuid
 from datetime import datetime, timedelta
 from threading import Lock
 from time import monotonic
-from typing import Union
+from typing import Dict, Optional, Union
 
 import bcrypt
 import jwt
@@ -21,9 +22,11 @@ from fastapi import BackgroundTasks, Depends, HTTPException, Request, Response, 
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.env import (
+    DISABLE_ADMIN,
     ENABLE_OTEL,
     ENABLE_PASSWORD_VALIDATION,
     LICENSE_BLOB,
+    PASSWORD_BLACKLIST,
     PASSWORD_HASH_ALGORITHM,
     PASSWORD_VALIDATION_HINT,
     PASSWORD_VALIDATION_REGEX_PATTERN,
@@ -51,6 +54,9 @@ log = logging.getLogger(__name__)
 SESSION_SECRET = WEBUI_SECRET_KEY
 ALGORITHM = 'HS256'
 PASSWORD_BCRYPT_MAX_BYTES = 72
+# 단일 세션(JTI) 검사를 면제하는 토큰 종류 — 서버가 자동화·하위 에이전트 실행용으로 직접 발급하는 것만 넣을 것.
+# 브라우저에는 전달되지 않지만, 인증 방식이 'session'인 도구 서버·연결에는 요청 헤더로 실려 나간다(수명 1시간).
+JTI_EXEMPT_TOKEN_TYPES = frozenset({'automation', 'subagent'})
 
 # Auth Utils
 
@@ -185,16 +191,69 @@ async def get_password_hash(password: str) -> str:
     raise ValueError(f'Unsupported PASSWORD_HASH_ALGORITHM: {PASSWORD_HASH_ALGORITHM}')
 
 
-def validate_password(password: str) -> bool:
+def validate_password(password: str, user_data: Optional[Dict[str, str]] = None) -> bool:
     # bcrypt only accepts 72 bytes; reject long new passwords instead of storing an unusable hash.
     if PASSWORD_HASH_ALGORITHM == 'bcrypt' and len(password.encode('utf-8')) > PASSWORD_BCRYPT_MAX_BYTES:
         raise Exception(
             ERROR_MESSAGES.PASSWORD_TOO_LONG,
         )
 
-    if ENABLE_PASSWORD_VALIDATION:
-        if not PASSWORD_VALIDATION_REGEX_PATTERN.match(password):
-            raise Exception(ERROR_MESSAGES.INVALID_PASSWORD(PASSWORD_VALIDATION_HINT))
+    if not ENABLE_PASSWORD_VALIDATION:
+        return True
+
+    # 1. Length check
+    if len(password) < 8:
+        raise Exception(ERROR_MESSAGES.PASSWORD_TOO_SHORT)
+
+    # 2. Complexity check (Letter, Number, Special)
+    has_letter = re.search(r'[a-zA-Z]', password)
+    has_number = re.search(r'\d', password)
+    has_special = re.search(r'[^\w\s]', password)
+
+    if not (has_letter and has_number and has_special):
+        raise Exception(ERROR_MESSAGES.PASSWORD_MISSING_CHARS)
+
+    # 3. Sequence check (4+ length, forward/backward, alphanumeric only)
+    for i in range(len(password) - 3):
+        # Forward sequence
+        if (
+            ord(password[i + 1]) == ord(password[i]) + 1
+            and ord(password[i + 2]) == ord(password[i]) + 2
+            and ord(password[i + 3]) == ord(password[i]) + 3
+        ):
+            if password[i : i + 4].isalnum():
+                raise Exception(ERROR_MESSAGES.PASSWORD_SEQUENTIAL)
+
+        # Backward sequence
+        if (
+            ord(password[i + 1]) == ord(password[i]) - 1
+            and ord(password[i + 2]) == ord(password[i]) - 2
+            and ord(password[i + 3]) == ord(password[i]) - 3
+        ):
+            if password[i : i + 4].isalnum():
+                raise Exception(ERROR_MESSAGES.PASSWORD_SEQUENTIAL)
+
+    # 4. Repetition check (4+ identical characters)
+    for i in range(len(password) - 3):
+        if password[i] == password[i + 1] == password[i + 2] == password[i + 3]:
+            raise Exception(ERROR_MESSAGES.PASSWORD_REPETITIVE)
+
+    # 5. Common strings check (case-insensitive substring match)
+    for blacklisted in PASSWORD_BLACKLIST:
+        if blacklisted.lower() in password.lower():
+            raise Exception(ERROR_MESSAGES.PASSWORD_COMMON)
+
+    # 6. Account info check (email local-part / name)
+    if user_data:
+        email = (user_data.get('email') or '').lower()
+        if email:
+            email_id = email.split('@')[0]
+            if email_id and email_id in password.lower():
+                raise Exception(ERROR_MESSAGES.PASSWORD_CONTAINS_ACCOUNT_INFO)
+
+        name = (user_data.get('name') or '').lower()
+        if name and name in password.lower():
+            raise Exception(ERROR_MESSAGES.PASSWORD_CONTAINS_ACCOUNT_INFO)
 
     return True
 
@@ -297,14 +356,17 @@ async def get_token_user(
     token_type = decoded.get('typ', 'session')
     if token_type not in {'session', 'automation', 'subagent'}:
         return None
+    # Single Session Enforcement: 세션 토큰의 JTI 는 DB 에 저장된 값(로그인·MFA 완료·갱신 때 교체,
+    # 로그아웃 때 비움)과 같아야 한다. 이 함수는 HTTP(get_current_user)뿐 아니라 웹소켓 접속·주기적
+    # 소켓 재검증·/api/config 가 모두 거치므로, 다른 곳에서 다시 로그인하면 이전 토큰은 어느 경로로도
+    # 통하지 않는다. jti 가 없는 입력은 routers/sessions.py 의 verify_proof 가 만드는 합성 클레임뿐이다.
+    token_jti = decoded.get('jti')
+    if token_jti and token_type not in JTI_EXEMPT_TOKEN_TYPES and auth.token_jti != token_jti:
+        return None
     if session_id:
-        if (
-            not session
-            or session.user_id != user_id
-            or session.refresh_token_id is None
-            or session.expires_at <= int(time.time())
-        ):
-            return None
+        # 네이티브(데스크톱) 클라이언트 세션은 단일 세션 정책 밖의 로그인 채널이라 이 포크에서는 막는다
+        # (발급 경로는 routers/sessions.py 에서 403). 과거에 발급된 sid 토큰도 여기서 거절한다.
+        return None
     if token_type == 'session':
         config = await get_mfa_config()
         if is_mfa_required(decoded.get('auth_method', ''), config):
@@ -315,6 +377,8 @@ async def get_token_user(
                 or auth.mfa.reset_required
             ):
                 return None
+    # DISABLE_ADMIN 배포에서는 관리자 계정도 일반 사용자로 돌려준다 — 이 함수가 토큰 로그인의 유일한 출구다
+    user = restrict_admin(user)
     if not redis:
         return user
 
@@ -431,6 +495,8 @@ async def get_current_user(
             request,
             await Config.get_many('auth.api_key.endpoint_restrictions', 'auth.api_key.allowed_endpoints'),
         )
+        # DISABLE_ADMIN 배포에서는 머신도 일반 사용자 권한으로만 동작한다
+        user = restrict_admin(user)
         request.state.user = user
         request.state.auth_type = 'tunnel'
         return user
@@ -552,7 +618,7 @@ def check_api_key_endpoint(request, config_values):
 
 async def get_current_user_by_api_key(request, api_key: str):
     # Each function call manages its own short-lived session internally
-    user = await Users.get_user_by_api_key(api_key)
+    user = restrict_admin(await Users.get_user_by_api_key(api_key))
 
     if user is None:
         raise HTTPException(
@@ -628,7 +694,7 @@ async def get_verified_user_by_id(user_id: str | None):
     if not user_id:
         return None
 
-    user = await Users.get_user_by_id(user_id)
+    user = restrict_admin(await Users.get_user_by_id(user_id))
     if user is None or user.role not in VERIFIED_USER_ROLES:
         return None
 
@@ -657,7 +723,32 @@ async def get_optional_verified_user_from_request(request: Request):
         return None
 
 
+def restrict_admin(user):
+    """DISABLE_ADMIN 배포(사용자용 웹)에서는 관리자 계정도 일반 사용자로 다룬다.
+
+    관리 기능은 관리자용 웹(DISABLE_ADMIN=false)에서만 쓰게 하려는 것이다. get_admin_user 를 막는 것만으로는
+    부족하다 — 화면은 계정의 role 이 admin 인지만 보고 관리 버튼을 띄우고(수백 곳), 백엔드에도 role 을 직접
+    비교하는 지점이 많다. 그래서 인증 단계에서 role 을 'user' 로 낮춘 사본을 돌려주어, 화면과 API 양쪽이 이
+    계정을 일반 사용자로 보게 한다. DB 의 role 은 건드리지 않는다(관리자용 웹에서는 그대로 관리자다).
+
+    로그인한 사용자를 만들어 내는 지점마다 불러야 한다. 0.14.0 기준:
+    - get_token_user: 토큰으로 들어오는 모든 경로의 출구(HTTP 의 get_current_user, 웹소켓의
+      get_verified_user_by_token, main.py 의 /api/config 가 전부 이 함수를 쓴다)
+    - get_current_user 의 터널(연결된 머신) 분기, get_current_user_by_api_key, get_verified_user_by_id
+    - create_session_response 의 응답 role
+    업스트림이 새 진입점을 만들면 여기에 추가할 것.
+    """
+    if DISABLE_ADMIN and user is not None and user.role == 'admin':
+        return user.model_copy(update={'role': 'user'})
+    return user
+
+
 def get_admin_user(user=Depends(get_current_user)):
+    if DISABLE_ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=ERROR_MESSAGES.ACCESS_PROHIBITED,
+        )
     if user.role != 'admin':
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -769,6 +860,14 @@ async def create_session_response(
         },
         expires_delta=expires_delta,
     )
+
+    # Single Session Enforcement: store this token's JTI as the only valid one,
+    # invalidating any previously issued session token for this user. Every human
+    # login (password/ldap/signup/oauth/trusted header/mfa) funnels through here.
+    decoded = decode_token(token)
+    if decoded and 'jti' in decoded:
+        await Auths.update_user_token_jti_by_id(user.id, decoded['jti'], db=db)
+
     if set_cookie and response is not None:
         response.set_cookie(
             'token',
@@ -808,9 +907,12 @@ async def create_session_response(
         'id': user.id,
         'email': user.email,
         'name': user.name,
-        'role': user.role,
+        # 화면은 이 값으로 관리 메뉴를 띄울지 정한다 — DISABLE_ADMIN 배포에서는 관리자도 'user' 로 내려 준다
+        'role': restrict_admin(user).role,
         'profile_image_url': f'/api/v1/users/{user.id}/profile/image',
         'permissions': await get_permissions(user.id, await Config.get('user.permissions'), db=db),
+        # 응답 생성 시점의 서버 시간 — 프런트가 clockSkew 보정에 사용한다.
+        'server_timestamp': int(time.time()),
     }
 
 

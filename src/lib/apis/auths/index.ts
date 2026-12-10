@@ -110,6 +110,61 @@ export const getSessionUser = async (token: string) => {
 	return res;
 };
 
+export const refreshSession = async (token: string) => {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/auths/refresh`, {
+		method: 'POST',
+		headers: {
+			'Content-Type': 'application/json',
+			Authorization: `Bearer ${token}`
+		},
+		credentials: 'include'
+	});
+
+	// Preserve the HTTP status so callers can tell a revoked token (401)
+	// apart from a transient failure and redirect to /auth accordingly.
+	if (!res.ok) {
+		const body = await res.json().catch(() => ({}));
+		throw { status: res.status, detail: body?.detail ?? res.statusText };
+	}
+
+	return res.json();
+};
+
+// 비밀번호 재설정 (메일 인증코드). 서버가 꺼 두었으면 403 을 돌려준다.
+const postPasswordReset = async (path: string, body: object) => {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/auths/password/reset/${path}`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(body)
+	});
+	const data = await res.json().catch(() => null);
+	if (!res.ok) {
+		throw data?.detail ?? `Request failed (${res.status})`;
+	}
+	return data;
+};
+
+// 본인을 사원번호 또는 이메일로 알린다 — 서버가 features.password_reset_identifier 로 어느 쪽인지 정한다
+type PasswordResetIdentity = { email?: string; employee_no?: string };
+
+// 계정 유무와 무관하게 같은 응답이 온다: { status, expires_in, resend_after } (초 단위, 안내용)
+export const requestPasswordReset = async (identity: PasswordResetIdentity) =>
+	postPasswordReset('request', identity);
+
+// 임시 비밀번호만 먼저 확인한다. 맞으면 { status, email, expires_in } — 코드는 소모되지 않는다
+export const verifyPasswordReset = async ({
+	code,
+	...identity
+}: PasswordResetIdentity & { code: string }) => postPasswordReset('verify', { ...identity, code });
+
+// 성공하면 { status, email } — email 은 로그인 아이디다 (아이디를 잊고 사원번호로 들어온 사람에게 알려 준다)
+export const confirmPasswordReset = async ({
+	code,
+	newPassword,
+	...identity
+}: PasswordResetIdentity & { code: string; newPassword: string }) =>
+	postPasswordReset('confirm', { ...identity, code, new_password: newPassword });
+
 export const ldapUserSignIn = async (user: string, password: string) => {
 	let error = null;
 
@@ -384,9 +439,10 @@ export const userSignOut = async () => {
 	clearChatViews();
 	const { clearFolderStates } = await import('$lib/stores/folderStates');
 	clearFolderStates();
-	const token = localStorage.getItem('token');
+	const token = sessionStorage.getItem('token');
 	// Revoked-session 401s during sign-out must not show "Session expired".
 	localStorage.removeItem('token');
+	sessionStorage.removeItem('token');
 	// Stop local access even if the hosted server cannot be reached.
 	await window.tether?.signedOut();
 	let error = null;

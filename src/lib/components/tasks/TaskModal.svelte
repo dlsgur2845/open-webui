@@ -61,7 +61,7 @@
 		target = next;
 		statuses = [];
 		if (next) {
-			const details = await getFolderById(localStorage.token, next.id).catch(() => null);
+			const details = await getFolderById(sessionStorage.token, next.id).catch(() => null);
 			if (target?.id !== next.id) return;
 			statuses = details?.meta?.statuses ?? [];
 		}
@@ -92,7 +92,7 @@
 		if (!title.trim()) return toast.error($i18n.t('Enter a title'));
 		if (!target) return toast.error($i18n.t('Choose a folder'));
 		saving = true;
-		const task = await createTask(localStorage.token, {
+		const task = await createTask(sessionStorage.token, {
 			folder_id: target.id,
 			title: title.trim(),
 			description: description.trim() || null,

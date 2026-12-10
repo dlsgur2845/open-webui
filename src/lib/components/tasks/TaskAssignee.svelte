@@ -26,7 +26,7 @@
 	const load = async () => {
 		const id = ++request;
 		loading = true;
-		const result = await getTaskAssignees(localStorage.token, folderId, query.trim()).catch(
+		const result = await getTaskAssignees(sessionStorage.token, folderId, query.trim()).catch(
 			() => []
 		);
 		if (id !== request) return;

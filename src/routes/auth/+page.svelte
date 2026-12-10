@@ -31,6 +31,7 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import OnBoarding from '$lib/components/OnBoarding.svelte';
 	import SensitiveInput from '$lib/components/common/SensitiveInput.svelte';
+	import PasswordReset from '$lib/components/auth/PasswordReset.svelte';
 	import { redirect } from '@sveltejs/kit';
 
 	const i18n = getContext('i18n');
@@ -44,6 +45,8 @@
 	let name = '';
 	let email = '';
 	let password = '';
+	// 아이디·비밀번호 찾기 화면 — 서버가 features.enable_password_reset 을 켰을 때만 링크가 보인다
+	let showPasswordReset = false;
 	let confirmPassword = '';
 
 	let ldapUsername = '';
@@ -84,7 +87,7 @@
 			}
 			toast.success($i18n.t(`You're now logged in.`));
 			if (sessionUser.token) {
-				localStorage.token = sessionUser.token;
+				sessionStorage.token = sessionUser.token;
 			}
 			$socket.emit('user-join', { auth: { token: sessionUser.token } });
 			await user.set(sessionUser);
@@ -183,7 +186,7 @@
 			return;
 		}
 
-		localStorage.token = token;
+		sessionStorage.token = token;
 		await setSessionUser(
 			sessionUser,
 			sessionStorage.getItem('auth:continue') || localStorage.getItem('redirectPath') || null
@@ -206,11 +209,13 @@
 
 		const error = $page.url.searchParams.get('error');
 		if (error) {
-			toast.error(error);
+			// SSO 안내(등록된 계정 없음 등)를 읽을 시간이 필요해 기본(4초)보다 길게 띄운다
+			toast.error(error, { duration: 10000 });
 		}
 
 		if ($page.url.searchParams.has('mfa')) {
 			localStorage.removeItem('token');
+			sessionStorage.removeItem('token');
 			try {
 				mfaChallenge = await mfaRequest('challenge');
 			} catch (error) {
@@ -240,7 +245,7 @@
 				!$config?.features?.enable_ldap &&
 				!$config?.features?.auth_trusted_header &&
 				!$config?.onboarding &&
-				!localStorage.token &&
+				!sessionStorage.token &&
 				!document.cookie.split('; ').some((c) => c.startsWith('token='))
 			) {
 				window.location.href = `${WEBUI_BASE_URL}/oauth/${providers[0]}/login`;
@@ -295,6 +300,27 @@
 							onCancel={() => {
 								mfaChallenge = null;
 								window.location.href = '/auth?state=logout&form=signin';
+							}}
+						/>
+					</div>
+				{:else if showPasswordReset}
+					<!-- 아이디·비밀번호 찾기: 로그인 폼 자리에 단계별로 보여 준다 (MFA 확인 화면과 같은 방식) -->
+					<div class="my-auto mx-auto w-full sm:max-w-md shrink-0">
+						<PasswordReset
+							{email}
+							onCancel={(address) => {
+								if (address) {
+									email = address;
+								}
+								showPasswordReset = false;
+							}}
+							onDone={(address) => {
+								email = address;
+								password = '';
+								showPasswordReset = false;
+								toast.success(
+									$i18n.t('Your password has been changed. Please sign in with your new password.')
+								);
 							}}
 						/>
 					</div>
@@ -421,6 +447,22 @@
 												required
 											/>
 										</div>
+
+										{#if mode === 'signin' && $config?.features?.enable_password_reset}
+											<div class="mt-1.5 text-right">
+												<button
+													type="button"
+													class="text-xs text-base-500 underline underline-offset-2 transition hover:text-base-900 dark:text-base-400 dark:hover:text-base-100"
+													on:click={() => {
+														showPasswordReset = true;
+													}}
+												>
+													{$config?.features?.password_reset_identifier === 'employee_no'
+														? $i18n.t('Forgot your ID or password?')
+														: $i18n.t('Forgot your password?')}
+												</button>
+											</div>
+										{/if}
 
 										{#if mode === 'signup' && $config?.features?.enable_signup_password_confirmation}
 											<div>

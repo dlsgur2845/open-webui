@@ -74,7 +74,7 @@
 
 	onMount(() => {
 		mounted = true;
-		refreshActivity(localStorage.token);
+		refreshActivity(sessionStorage.token);
 	});
 </script>
 

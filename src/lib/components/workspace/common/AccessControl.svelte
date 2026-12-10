@@ -377,7 +377,7 @@
 
 		const fetched = await Promise.all(
 			pendingIds.map(async (id) => {
-				const user = await getUserInfoById(localStorage.token, id).catch((error) => {
+				const user = await getUserInfoById(sessionStorage.token, id).catch((error) => {
 					console.error(error);
 					return null;
 				});
@@ -441,7 +441,7 @@
 
 		const fetched = await Promise.all(
 			pendingIds.map(async (id) => {
-				const group = await getGroupInfoById(localStorage.token, id).catch((error) => {
+				const group = await getGroupInfoById(sessionStorage.token, id).catch((error) => {
 					console.error(error);
 					return null;
 				});
@@ -468,7 +468,7 @@
 		if (!pendingIds.length) return;
 		pendingIds.forEach((id) => resolvingTeamIds.add(id));
 		const fetched = await Promise.all(
-			pendingIds.map((id) => getTeamInfoById(localStorage.token, id).catch(() => null))
+			pendingIds.map((id) => getTeamInfoById(sessionStorage.token, id).catch(() => null))
 		);
 		teams = [...teams, ...fetched.filter((team) => team && !teams.some((t) => t.id === team.id))];
 		pendingIds.forEach((id) => resolvingTeamIds.delete(id));
@@ -535,7 +535,7 @@
 	}
 
 	onMount(async () => {
-		const res = await getGroups(localStorage.token, true).catch((error) => {
+		const res = await getGroups(sessionStorage.token, true).catch((error) => {
 			console.error(error);
 			return [];
 		});
@@ -545,7 +545,7 @@
 		);
 
 		if ($config?.features?.enable_teams) {
-			const mine = await getTeams(localStorage.token).catch(() => []);
+			const mine = await getTeams(sessionStorage.token).catch(() => []);
 			teams = [...mine, ...teams.filter((team) => !mine.some((t) => t.id === team.id))];
 		}
 	});

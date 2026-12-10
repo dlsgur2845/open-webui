@@ -45,7 +45,7 @@
 		}));
 		const missing =
 			id && principals.length
-				? await checkMachineAccess(localStorage.token, id, principals).catch(() => [])
+				? await checkMachineAccess(sessionStorage.token, id, principals).catch(() => [])
 				: [];
 		if (check === accessCheck) withoutMachine = missing.length;
 	};
@@ -59,7 +59,7 @@
 	const loadAccessGrants = async () => {
 		loading = true;
 		try {
-			const freshFolder = await loadFolderDetails(localStorage.token, folder.id, true);
+			const freshFolder = await loadFolderDetails(sessionStorage.token, folder.id, true);
 			if (freshFolder) {
 				accessGrants = freshFolder.access_grants ?? [];
 				shareMode = freshFolder.data?.share_mode ?? null;
@@ -78,7 +78,7 @@
 		loading = true;
 		try {
 			const res = await updateFolderAccessById(
-				localStorage.token,
+				sessionStorage.token,
 				folder.id,
 				accessGrants,
 				shareMode
@@ -86,7 +86,7 @@
 			if (res) {
 				updateFolderDetails(folder.id, res);
 				markFolderChatsDirty(folder.id);
-				await loadFolderDetails(localStorage.token, folder.id, true);
+				await loadFolderDetails(sessionStorage.token, folder.id, true);
 				accessGrants = res.access_grants ?? accessGrants;
 				toast.success($i18n.t('Saved'));
 			}
