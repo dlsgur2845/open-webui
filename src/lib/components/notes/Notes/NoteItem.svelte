@@ -64,20 +64,20 @@
 		renaming = false;
 		if (!title || title === note.title) return;
 
-		const res = await updateNoteById(localStorage.token, note.id, { title }).catch((error) => {
+		const res = await updateNoteById(sessionStorage.token, note.id, { title }).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
 		if (!res) return;
 
 		note = { ...note, title };
-		await refreshPins(localStorage.token);
+		await refreshPins(sessionStorage.token);
 		await onChange();
 	};
 
 	const moveHandler = async (folderId: string | null) => {
 		const previous = note.folder_id;
-		const res = await updateNoteFolderIdById(localStorage.token, note.id, folderId).catch(
+		const res = await updateNoteFolderIdById(sessionStorage.token, note.id, folderId).catch(
 			(error) => {
 				toast.error(`${error}`);
 				return null;
@@ -93,7 +93,7 @@
 	const downloadHandler = async (type: string) => {
 		// Fetch the full note since the list response may not contain full content
 		try {
-			await downloadNote(await getNoteById(localStorage.token, note.id), type);
+			await downloadNote(await getNoteById(sessionStorage.token, note.id), type);
 		} catch (error) {
 			toast.error(`${error}`);
 		}
@@ -255,7 +255,7 @@
 						onCopyLink={copyLinkHandler}
 						onDelete={onDelete ? () => onDelete?.(true) : null}
 						isPinned={isPinned($pins, 'note', note.id)}
-						onPin={() => togglePin(localStorage.token, 'note', note.id)}
+						onPin={() => togglePin(sessionStorage.token, 'note', note.id)}
 						onChange={(state) => {
 							menuOpen = state;
 						}}

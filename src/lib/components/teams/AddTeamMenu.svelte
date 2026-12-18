@@ -30,7 +30,7 @@
 
 	const join = async (team: Team) => {
 		joining = team.id;
-		const res = await joinTeamById(localStorage.token, team.id).catch((error) => {
+		const res = await joinTeamById(sessionStorage.token, team.id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});

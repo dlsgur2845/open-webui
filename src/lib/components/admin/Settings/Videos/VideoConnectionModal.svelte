@@ -198,7 +198,7 @@
 
 		if (!validate()) return;
 
-		const res = await verifyVideoConnection(localStorage.token, buildConnection()).catch(
+		const res = await verifyVideoConnection(sessionStorage.token, buildConnection()).catch(
 			(error) => {
 				toast.error(`${error}`);
 			}

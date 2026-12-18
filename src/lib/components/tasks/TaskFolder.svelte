@@ -22,7 +22,7 @@
 
 	// The folders the user can add tasks to: their own, and shared ones they can edit.
 	const load = async () => {
-		const folders = await getFolders(localStorage.token).catch(() => []);
+		const folders = await getFolders(sessionStorage.token).catch(() => []);
 		options = ((folders ?? []) as FolderDetails[])
 			.filter((item) => item.write_access)
 			.map((item) => ({ id: item.id, name: item.name, icon: item.meta?.icon ?? null }))

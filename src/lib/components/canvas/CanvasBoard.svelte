@@ -475,7 +475,7 @@
 			.join(',');
 		if (!key || (key === refKey && !force)) return;
 		refKey = key;
-		refs.set(await getCanvasRefs(localStorage.token, canvas.id).catch(() => ({})));
+		refs.set(await getCanvasRefs(sessionStorage.token, canvas.id).catch(() => ({})));
 	};
 	$: if (synced && canvasNodes) loadRefs();
 
@@ -758,7 +758,7 @@
 		} finally {
 			URL.revokeObjectURL(picture.src);
 		}
-		const uploaded = await uploadFile(localStorage.token, image, { canvas_id: canvas.id }, false);
+		const uploaded = await uploadFile(sessionStorage.token, image, { canvas_id: canvas.id }, false);
 		// Full size, or as much as fits the view.
 		const zoom = flow.getZoom();
 		const scale = Math.min(
@@ -992,7 +992,7 @@
 					if (!res.ok || !blob.type.startsWith('image/')) throw new Error(res.statusText);
 					const copy = new File([blob], node.label || 'image', { type: blob.type });
 					const metadata = { canvas_id: canvas.id };
-					node.file = (await uploadFile(localStorage.token, copy, metadata, false)).id;
+					node.file = (await uploadFile(sessionStorage.token, copy, metadata, false)).id;
 				} catch {
 					Object.assign(node, {
 						type: 'text',

@@ -53,7 +53,7 @@
 	const loadMemories = async () => {
 		loadingMemories = true;
 		memories =
-			(await getMemories(localStorage.token).catch((error) => {
+			(await getMemories(sessionStorage.token).catch((error) => {
 				toast.error(`${error}`);
 				return [];
 			})) ?? [];
@@ -71,7 +71,7 @@
 	};
 
 	let onClearConfirmed = async () => {
-		const res = await deleteMemoriesByUserId(localStorage.token).catch((error) => {
+		const res = await deleteMemoriesByUserId(sessionStorage.token).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -291,7 +291,7 @@
 		if (!selectedMemory) return;
 
 		withListFocus(memoryListElement, selectedMemory, async (memory) => {
-			const res = await deleteMemoryById(localStorage.token, memory.id).catch((error) => {
+			const res = await deleteMemoryById(sessionStorage.token, memory.id).catch((error) => {
 				toast.error(`${error}`);
 				return null;
 			});

@@ -130,7 +130,7 @@
 		error = '';
 		try {
 			const response = await searchWorkspace(
-				localStorage.token,
+				sessionStorage.token,
 				{ q: query, kind, sharing, scope, page: nextPage },
 				controller.signal
 			);

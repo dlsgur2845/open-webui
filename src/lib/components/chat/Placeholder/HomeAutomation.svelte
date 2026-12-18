@@ -16,7 +16,7 @@
 
 	const load = async () => {
 		try {
-			result = await getAutomationResult(localStorage.token, id);
+			result = await getAutomationResult(sessionStorage.token, id);
 			unavailable = false;
 		} catch {
 			unavailable = true;

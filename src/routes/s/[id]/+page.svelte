@@ -71,7 +71,7 @@
 				await tick();
 				await messagesComponent?.scrollToMessage(target);
 			} else messagesComponent?.scrollToBottom();
-		} else if (localStorage.token) {
+		} else if (sessionStorage.token) {
 			await goto('/');
 		} else {
 			await goto(`/auth?redirect=${encodeURIComponent($page.url.pathname)}`);
@@ -79,7 +79,7 @@
 	};
 
 	const loadSharedChat = async () => {
-		const token = localStorage.token ?? '';
+		const token = sessionStorage.token ?? '';
 		const shareId = $page.params.id;
 		if (!shareId) return null;
 
@@ -167,7 +167,7 @@
 		const toastId = toast.loading($i18n.t('Forking chat...'), { duration: Infinity });
 		try {
 			const result = await forkChatById(
-				localStorage.token,
+				sessionStorage.token,
 				shareId,
 				messageId ?? history.currentId
 			);
@@ -192,7 +192,7 @@
 
 		if (!chat) return;
 
-		const res = await cloneSharedChatById(localStorage.token, chat.id).catch((error) => {
+		const res = await cloneSharedChatById(sessionStorage.token, chat.id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});

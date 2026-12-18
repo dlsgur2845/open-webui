@@ -31,7 +31,7 @@
 	let showEdit = false;
 
 	const load = async () => {
-		teams = await getAllTeams(localStorage.token).catch((error) => {
+		teams = await getAllTeams(sessionStorage.token).catch((error) => {
 			toast.error(`${error}`);
 			return [];
 		});

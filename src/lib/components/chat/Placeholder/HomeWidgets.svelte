@@ -237,17 +237,17 @@
 	// Fill the tile, once its new size is settled.
 	$: activityTile = widgets.find(({ id }) => id === HOME_ACTIVITY);
 	$: activityRows = activityTile && !resizingId ? rowsIn(activityTile) : 0;
-	$: if (activityRows) refreshActivity(localStorage.token, activityRows);
+	$: if (activityRows) refreshActivity(sessionStorage.token, activityRows);
 
 	onMount(() => {
-		refreshActiveFolders(localStorage.token);
+		refreshActiveFolders(sessionStorage.token);
 	});
 
 	// Changes go to everything saved, with what isn't showing now kept as it is.
 	const show = (next: SavedWidget[]) => settings.set({ ...$settings, homeWidgets: next });
 	const save = async (next: SavedWidget[]) => {
 		show(next);
-		await updateUserSettings(localStorage.token, { ui: { homeWidgets: next } }).catch((error) =>
+		await updateUserSettings(sessionStorage.token, { ui: { homeWidgets: next } }).catch((error) =>
 			toast.error(`${error}`)
 		);
 	};

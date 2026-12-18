@@ -98,7 +98,7 @@
 	}
 
 	const check = async (runtimeTarget: RuntimeTarget) => {
-		const res = await probeRuntimes(localStorage.token, runtimeTarget);
+		const res = await probeRuntimes(sessionStorage.token, runtimeTarget);
 		target = runtimeTarget;
 		system = res.system;
 		offers = res.runtimes;
@@ -116,21 +116,21 @@
 	const checkHost = () =>
 		run(async () => {
 			if (!sshTarget) throw new Error($i18n.t('Use ssh://user@host or ssh://user@host:port'));
-			hostKey = await probeSSHMachine(localStorage.token, sshTarget);
+			hostKey = await probeSSHMachine(sessionStorage.token, sshTarget);
 			phase = 'fingerprint';
 		});
 
 	const authorize = () =>
 		run(async () => {
 			if (!sshTarget || !hostKey) return;
-			keypair ??= await createSSHKeypair(localStorage.token);
+			keypair ??= await createSSHKeypair(sessionStorage.token);
 			if (phase === 'fingerprint') {
 				if (signIn === 'manual') {
 					phase = 'authorize';
 					return;
 				}
 				try {
-					await installSSHKey(localStorage.token, {
+					await installSSHKey(sessionStorage.token, {
 						...sshTarget,
 						host_key: hostKey.host_key,
 						id: keypair.id,
@@ -152,7 +152,7 @@
 		phase = 'installing';
 		steps = [];
 		error = '';
-		const request = installRuntime(localStorage.token, {
+		const request = installRuntime(sessionStorage.token, {
 			...runtimeTarget,
 			type,
 			name: name.trim(),

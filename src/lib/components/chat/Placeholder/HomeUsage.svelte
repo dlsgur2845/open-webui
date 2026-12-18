@@ -11,7 +11,7 @@
 	let usage: UserDailyUsage | null = null;
 
 	onMount(async () => {
-		usage = await getUserDailyUsage(localStorage.token).catch(() => null);
+		usage = await getUserDailyUsage(sessionStorage.token).catch(() => null);
 	});
 	$: today = usage?.heatmap.at(-1);
 </script>

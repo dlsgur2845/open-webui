@@ -109,7 +109,7 @@
 		const { signal } = searchController;
 		try {
 			const res = await searchUsers(
-				localStorage.token,
+				sessionStorage.token,
 				query,
 				orderBy,
 				direction,
@@ -159,10 +159,10 @@
 	onMount(async () => {
 		teams =
 			includeTeams && $config?.features?.enable_teams
-				? await getTeams(localStorage.token).catch(() => [])
+				? await getTeams(sessionStorage.token).catch(() => [])
 				: [];
 		groups = includeGroups
-			? await getGroups(localStorage.token, true).catch((error) => {
+			? await getGroups(sessionStorage.token, true).catch((error) => {
 					console.error(error);
 					return [];
 				})
@@ -170,7 +170,7 @@
 
 		if (userIds.length > 0) {
 			userIds.forEach(async (id) => {
-				const res = await getUserInfoById(localStorage.token, id).catch((error) => {
+				const res = await getUserInfoById(sessionStorage.token, id).catch((error) => {
 					console.error(error);
 					return null;
 				});

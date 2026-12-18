@@ -104,12 +104,12 @@
 		try {
 			// It joins the chat's folder, when the user may add to it.
 			const chat = isSavedChatId(chatId)
-				? await getChatById(localStorage.token, chatId).catch(() => null)
+				? await getChatById(sessionStorage.token, chatId).catch(() => null)
 				: null;
 			const folder = ($folders as FolderDetails[]).find(
 				(item) => item.id === chat?.folder_id && (item.user_id === $user?.id || item.write_access)
 			);
-			const artifact = await createArtifact(localStorage.token, {
+			const artifact = await createArtifact(sessionStorage.token, {
 				title: title || $i18n.t('Untitled artifact'),
 				operations: [{ op: 'put', path: 'index.html', content: content.trim() }],
 				folder_id: folder?.id

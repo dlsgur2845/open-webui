@@ -81,7 +81,7 @@
 	const loadActivity = async () => {
 		activityLoading = true;
 		const res = await getActivity(
-			localStorage.token,
+			sessionStorage.token,
 			50,
 			{},
 			selectedUser.id,
@@ -125,7 +125,7 @@
 	let userGroups: any[] | null = null;
 
 	const submitHandler = async () => {
-		const res = await updateUserById(localStorage.token, selectedUser.id, _user).catch((error) => {
+		const res = await updateUserById(sessionStorage.token, selectedUser.id, _user).catch((error) => {
 			toast.error(`${error}`);
 		});
 
@@ -139,7 +139,7 @@
 		if (!selectedUser?.id) return;
 		userGroups = null;
 
-		userGroups = await getUserGroupsById(localStorage.token, selectedUser.id).catch((error) => {
+		userGroups = await getUserGroupsById(sessionStorage.token, selectedUser.id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -156,7 +156,7 @@
 	on:confirm={async () => {
 		const target = _user;
 		try {
-			const key = await rotateUserAPIKeyById(localStorage.token, selectedUser.id);
+			const key = await rotateUserAPIKeyById(sessionStorage.token, selectedUser.id);
 			if (show && target === _user) rotatedAPIKey = key;
 			toast.success($i18n.t('API Key created.'));
 		} catch (error) {
@@ -173,7 +173,7 @@
 	on:confirm={async () => {
 		const target = _user;
 		try {
-			await deleteUserAPIKeyById(localStorage.token, selectedUser.id);
+			await deleteUserAPIKeyById(sessionStorage.token, selectedUser.id);
 			if (target === _user) rotatedAPIKey = '';
 			toast.success($i18n.t('API Key deleted.'));
 		} catch (error) {
@@ -188,7 +188,7 @@
 	message={$i18n.t('This user will need to sign in again on every device. API keys remain active.')}
 	on:confirm={async () => {
 		try {
-			await revokeUserSessions(localStorage.token, selectedUser.id);
+			await revokeUserSessions(sessionStorage.token, selectedUser.id);
 			toast.success($i18n.t('All sessions revoked'));
 		} catch (error) {
 			toast.error(error instanceof Error ? error.message : String(error));

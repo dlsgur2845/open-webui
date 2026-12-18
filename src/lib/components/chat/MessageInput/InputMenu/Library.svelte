@@ -73,13 +73,13 @@
 		itemsLoading = true;
 		const [notes, canvases, artifacts] = await Promise.all([
 			$canUseNotes
-				? searchNotes(localStorage.token, query.trim(), null, 'read', null, page).catch(() => null)
+				? searchNotes(sessionStorage.token, query.trim(), null, 'read', null, page).catch(() => null)
 				: null,
 			$canUseCanvas
-				? searchCanvases(localStorage.token, { query: query.trim(), page }).catch(() => null)
+				? searchCanvases(sessionStorage.token, { query: query.trim(), page }).catch(() => null)
 				: null,
 			$canUseArtifacts
-				? searchArtifacts(localStorage.token, { query: query.trim(), page }).catch(() => null)
+				? searchArtifacts(sessionStorage.token, { query: query.trim(), page }).catch(() => null)
 				: null
 		]);
 		if (activeRequestId !== requestId) return;

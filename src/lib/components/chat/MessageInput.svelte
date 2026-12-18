@@ -443,7 +443,7 @@
 			text = text.replaceAll('{{USER_LOCATION}}', String(location));
 		}
 
-		const sessionUser = await getSessionUser(localStorage.token);
+		const sessionUser = await getSessionUser(sessionStorage.token);
 
 		if (text.includes('{{USER_NAME}}')) {
 			const name = sessionUser?.name || 'User';
@@ -1059,7 +1059,7 @@
 		try {
 			const server = getFilesystemUploadMachine(machineIdOf(fileItem));
 			const machine = server
-				? resolveMachineTarget(machineIdOf(fileItem), $machines ?? [], localStorage.token, {
+				? resolveMachineTarget(machineIdOf(fileItem), $machines ?? [], sessionStorage.token, {
 						chatId: sessionId,
 						modelId: selectedModels[0] ?? null
 					})
@@ -1236,7 +1236,7 @@
 			// Images, and media the models take as is, are also saved to Open WebUI, which sends them to the model.
 			if (isRasterImageContentType(file.type) || isNativeMedia(file.type)) {
 				try {
-					const uploadedMedia = await uploadFile(localStorage.token, file, null, false);
+					const uploadedMedia = await uploadFile(sessionStorage.token, file, null, false);
 					if (!uploadedMedia) throw new Error($i18n.t('Failed to upload file.'));
 					fileItem.id = uploadedMedia.id;
 					fileItem.url = uploadedMedia.id;
@@ -1278,7 +1278,7 @@
 				// During the file upload, file content is automatically extracted.
 				// Media every selected model takes as is needs no transcript.
 				const uploadedFile = await uploadFile(
-					localStorage.token,
+					sessionStorage.token,
 					file,
 					metadata,
 					process && !isNativeMedia(file.type)
@@ -1314,7 +1314,8 @@
 			} catch (e) {
 				fileItem.status = 'error';
 				fileItem.error = `${e}`;
-				toast.error(`${e}`);
+				console.error('File upload error:', e);
+				toast.error($i18n.t(`${e}`));
 				files = files.filter((item) => item?.itemId !== tempItemId);
 			} finally {
 				onUpdate({ file: fileItem });
@@ -1593,7 +1594,7 @@
 				const data = JSON.parse(textData);
 				if (data.type === 'chat' && data.id) {
 					// Fetch the chat title so the attachment arrives with a name tag.
-					const chat = await getChatById(localStorage.token, data.id);
+					const chat = await getChatById(sessionStorage.token, data.id);
 					if (chat) {
 						const chatItem = {
 							type: 'chat',
@@ -1611,7 +1612,7 @@
 					return;
 				} else if (data.type === 'folder' && data.id) {
 					// Fetch the folder name; an ID alone makes a poor introduction.
-					const folder = await getFolderById(localStorage.token, data.id);
+					const folder = await getFolderById(sessionStorage.token, data.id);
 					if (folder) {
 						const folderItem = {
 							type: 'folder',
@@ -1628,7 +1629,7 @@
 					return;
 				} else if (data.type === 'note' && data.id) {
 					// Fetch the note title before introducing it to the conversation.
-					const note = await getNoteById(localStorage.token, data.id);
+					const note = await getNoteById(sessionStorage.token, data.id);
 					if (note) {
 						const noteItem = {
 							type: 'note',
@@ -2513,7 +2514,7 @@
 														}
 
 														const res = await generateAutoCompletion(
-															localStorage.token,
+															sessionStorage.token,
 															selectedModelIds.at(0),
 															text,
 															history?.currentId

@@ -91,7 +91,7 @@
 		const current = ++opening;
 		error = '';
 		try {
-			const next = await viewArtifact(localStorage.token, artifact.id, id ?? undefined);
+			const next = await viewArtifact(sessionStorage.token, artifact.id, id ?? undefined);
 			if (closed || current !== opening) return;
 			approving = null;
 			picturing = null;
@@ -148,7 +148,7 @@
 					[artifact.id]: tools.map((tool) => tool.name)
 				};
 				settings.set({ ...$settings, artifactTools });
-				await updateUserSettings(localStorage.token, { ui: { artifactTools } }).catch(
+				await updateUserSettings(sessionStorage.token, { ui: { artifactTools } }).catch(
 					console.error
 				);
 			}
@@ -182,7 +182,7 @@
 			throw new Error('Tool call cancelled');
 		// Everyone who can open the artifact sees its picture, so it must never show what a tool gave this person.
 		called = true;
-		return (await callArtifactTool(localStorage.token, artifact.id, name, args)).result;
+		return (await callArtifactTool(sessionStorage.token, artifact.id, name, args)).result;
 	};
 
 	// Saving: in the order the page asked, so the last value it set is the one that stays.
@@ -191,7 +191,7 @@
 	const set = (key: string, value: unknown) => {
 		const saved = saving.then(async () => {
 			if (versionId) throw new Error('An earlier version cannot save.');
-			await updateArtifactState(localStorage.token, artifact.id, { [key]: value }, clientId);
+			await updateArtifactState(sessionStorage.token, artifact.id, { [key]: value }, clientId);
 			applyChanges({ [key]: value });
 		});
 		saving = saved.catch(() => {});
@@ -206,7 +206,7 @@
 
 	const refreshState = async () => {
 		try {
-			state = await getArtifactState(localStorage.token, artifact.id);
+			state = await getArtifactState(sessionStorage.token, artifact.id);
 			port?.postMessage({ type: 'state', state });
 		} catch (e) {
 			console.error(e);
@@ -232,7 +232,7 @@
 		const version = picturing;
 		picturing = null;
 		if (!version || called || !(image instanceof Blob)) return;
-		await updateArtifactPreview(localStorage.token, artifact.id, version, image).catch(
+		await updateArtifactPreview(sessionStorage.token, artifact.id, version, image).catch(
 			console.error
 		);
 	};

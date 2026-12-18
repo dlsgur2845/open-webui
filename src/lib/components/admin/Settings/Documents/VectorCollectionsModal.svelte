@@ -42,7 +42,7 @@
 		selectedChunk = null;
 		query = '';
 		sources = [];
-		const res = await getVectorCollection(localStorage.token, collection.name).catch((error) => {
+		const res = await getVectorCollection(sessionStorage.token, collection.name).catch((error) => {
 			toast.error(`${error}`);
 			return { items: [], has_more: false };
 		});
@@ -58,7 +58,7 @@
 		const collection = selected;
 		const page = chunks.page + 1;
 		chunksLoading = true;
-		const res = await getVectorCollection(localStorage.token, collection.name, page).catch(
+		const res = await getVectorCollection(sessionStorage.token, collection.name, page).catch(
 			(error) => {
 				toast.error(`${error}`);
 				return null;
@@ -97,7 +97,7 @@
 		query = '';
 		types = [];
 		sources = [];
-		collections = await getVectorCollections(localStorage.token).catch((error) => {
+		collections = await getVectorCollections(sessionStorage.token).catch((error) => {
 			toast.error(`${error}`);
 			return { vector_db: '', supported: true, items: [] };
 		});

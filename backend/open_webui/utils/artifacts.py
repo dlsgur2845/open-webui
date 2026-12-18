@@ -26,7 +26,7 @@ from open_webui.storage.provider import Storage
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.access_control.artifacts import has_artifact_access
 from open_webui.utils.access_control.files import has_access_to_file
-from open_webui.utils.auth import create_token, decode_token, is_verified_user
+from open_webui.utils.auth import create_token, decode_token, is_verified_user, restrict_admin
 from open_webui.utils.files import FILE_CONTENT_URL_PATTERN
 from open_webui.utils.machines import get_machine_archive
 from open_webui.utils.skill_files import MAX_FILES, MAX_IMPORT_BYTES, validate_path
@@ -569,6 +569,8 @@ async def get_artifact_page(token: str, path: str) -> Response:
     auth, user, _ = await Auths.get_auth_user_session(data['user'])
     if auth is None or not is_verified_user(user) or data['session_stamp'] != auth.session_stamp:
         raise HTTPException(401, 'This page has expired')
+    # DISABLE_ADMIN 배포에서는 관리자 계정도 일반 사용자 권한으로만 페이지를 연다
+    user = restrict_admin(user)
     artifact = await Artifacts.get_artifact_by_id(data['artifact'])
     if (
         not artifact

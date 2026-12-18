@@ -139,7 +139,7 @@
 		appLayout?.openPageTab ? appLayout.openPageTab({ href, label: '' }) : goto(href);
 
 	const load = async () => {
-		const res = await searchCanvases(localStorage.token, {
+		const res = await searchCanvases(sessionStorage.token, {
 			query,
 			page,
 			view_option: filters.viewOption,
@@ -156,7 +156,7 @@
 			canvases = res.items;
 			total = res.total;
 			if (!hasFilters) libraryCounts.update((counts) => ({ ...counts, canvases: total }));
-			owners = await getCanvasOwners(localStorage.token).catch(() => owners);
+			owners = await getCanvasOwners(sessionStorage.token).catch(() => owners);
 		}
 	};
 
@@ -169,7 +169,7 @@
 	};
 
 	const create = async () => {
-		const canvas = await createCanvas(localStorage.token, $i18n.t('Untitled canvas')).catch(
+		const canvas = await createCanvas(sessionStorage.token, $i18n.t('Untitled canvas')).catch(
 			(error) => {
 				toast.error(`${error}`);
 				return null;
@@ -179,12 +179,12 @@
 	};
 
 	const remove = async (canvas: Canvas) => {
-		const ok = await deleteCanvasById(localStorage.token, canvas.id).catch((error) => {
+		const ok = await deleteCanvasById(sessionStorage.token, canvas.id).catch((error) => {
 			toast.error(`${error}`);
 			return false;
 		});
 		if (!ok) return;
-		void refreshPins(localStorage.token);
+		void refreshPins(sessionStorage.token);
 		await load();
 	};
 
@@ -192,7 +192,7 @@
 	const menus: Record<string, Dropdown> = {};
 	const move = async (canvas: Canvas, folderId: string | null) => {
 		menus[canvas.id]?.close();
-		const moved = await updateCanvasFolderId(localStorage.token, canvas.id, folderId).catch(
+		const moved = await updateCanvasFolderId(sessionStorage.token, canvas.id, folderId).catch(
 			(error) => {
 				toast.error(`${error}`);
 				return null;
@@ -223,7 +223,7 @@
 </ConfirmDialog>
 
 {#snippet itemMenu(canvas: Canvas)}
-	<button type="button" on:click={() => togglePin(localStorage.token, 'canvas', canvas.id)}>
+	<button type="button" on:click={() => togglePin(sessionStorage.token, 'canvas', canvas.id)}>
 		{#if isPinned($pins, 'canvas', canvas.id)}
 			<PinSlash className="size-3.5" />
 			<span class="flex-1 text-start">{$i18n.t('Unpin')}</span>

@@ -95,7 +95,7 @@
 		if (!file || !calendar) return;
 		loading = true;
 		try {
-			const result = await importCalendarFile(localStorage.token, calendar.id, file);
+			const result = await importCalendarFile(sessionStorage.token, calendar.id, file);
 			// $i18n.t('Imported {{count}} events')
 			toast.success($i18n.t('Imported {{count}} events', { count: result.count }));
 			dispatch('created', calendar);
@@ -119,10 +119,10 @@
 		try {
 			const form = { name: name.trim(), color };
 			const result = subscribing
-				? await subscribeCalendar(localStorage.token, { ...form, url: url.trim() })
+				? await subscribeCalendar(sessionStorage.token, { ...form, url: url.trim() })
 				: calendar
-					? await updateCalendar(localStorage.token, calendar.id, form)
-					: await createCalendar(localStorage.token, form);
+					? await updateCalendar(sessionStorage.token, calendar.id, form)
+					: await createCalendar(sessionStorage.token, form);
 			if (result) {
 				toast.success(calendar ? $i18n.t('Saved') : $i18n.t('Calendar created'));
 				dispatch('created', result);
@@ -284,7 +284,7 @@
 								class="shrink-0 text-xs text-base-500 transition hover:text-base-700 disabled:opacity-60 dark:text-base-400 dark:hover:text-base-200"
 								type="button"
 								disabled={loading}
-								on:click={() => run((id) => refreshCalendar(localStorage.token, id))}
+								on:click={() => run((id) => refreshCalendar(sessionStorage.token, id))}
 							>
 								{$i18n.t('Refresh now')}
 							</button>
@@ -301,7 +301,7 @@
 							on:keydown={(e) => {
 								if (e.isComposing || e.keyCode === 229) return;
 								if (e.key === 'Enter' && password) {
-									run((id) => updateCalDAVPassword(localStorage.token, id, password)).then(() => {
+									run((id) => updateCalDAVPassword(sessionStorage.token, id, password)).then(() => {
 										password = '';
 										changingPassword = false;
 									});
@@ -353,8 +353,8 @@
 							on:change={(e) =>
 								run((id) =>
 									e.detail
-										? publishCalendar(localStorage.token, id)
-										: unpublishCalendar(localStorage.token, id)
+										? publishCalendar(sessionStorage.token, id)
+										: unpublishCalendar(sessionStorage.token, id)
 								)}
 						/>
 					</div>
@@ -387,7 +387,7 @@
 								class="shrink-0 text-xs text-base-500 transition hover:text-base-700 disabled:opacity-60 dark:text-base-400 dark:hover:text-base-200"
 								type="button"
 								disabled={loading}
-								on:click={() => run((id) => publishCalendar(localStorage.token, id))}
+								on:click={() => run((id) => publishCalendar(sessionStorage.token, id))}
 							>
 								{$i18n.t('Reset link')}
 							</button>
@@ -441,7 +441,7 @@
 		shareUsers={($user?.permissions?.access_grants?.allow_users ?? true) || $user?.role === 'admin'}
 		allowGroups={($user?.permissions?.access_grants?.allow_groups ?? true) ||
 			$user?.role === 'admin'}
-		onChange={() => run((id) => updateCalendarAccessGrants(localStorage.token, id, accessGrants))}
+		onChange={() => run((id) => updateCalendarAccessGrants(sessionStorage.token, id, accessGrants))}
 	/>
 {/if}
 

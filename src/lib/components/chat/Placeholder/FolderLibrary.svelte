@@ -69,7 +69,7 @@
 
 	export async function startNewCanvas() {
 		const canvas = await createCanvas(
-			localStorage.token,
+			sessionStorage.token,
 			$i18n.t('Untitled canvas'),
 			folderId
 		).catch((error) => {
@@ -82,13 +82,13 @@
 	}
 
 	async function remove(item: FolderLibraryItem) {
-		const res = await deleteItem[item.type](localStorage.token, item.id).catch((error) => {
+		const res = await deleteItem[item.type](sessionStorage.token, item.id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
 		if (!res) return;
 		closePageTabs(hrefOf(item));
-		await refreshPins(localStorage.token);
+		await refreshPins(sessionStorage.token);
 		await onReload();
 	}
 </script>

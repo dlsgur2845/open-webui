@@ -12,7 +12,7 @@
 	export let membership = 'inherited';
 	let query = '';
 	let page = 1;
-	$: members = getGroupMembers(localStorage.token, groupId, 'inherited', query, page);
+	$: members = getGroupMembers(sessionStorage.token, groupId, 'inherited', query, page);
 </script>
 
 <div class="flex h-full min-h-0 w-full min-w-0 flex-col">

@@ -76,7 +76,7 @@
 	$: if (view === 'links' && `${noteId}:${pageId}` !== loadedFor) loadLinks();
 	async function loadLinks() {
 		loadedFor = `${noteId}:${pageId}`;
-		backlinks = await getNoteBacklinks(localStorage.token, noteId, pageId).catch(() => []);
+		backlinks = await getNoteBacklinks(sessionStorage.token, noteId, pageId).catch(() => []);
 	}
 
 	// Takes the directory version so titles re-render when a target loads or is renamed.

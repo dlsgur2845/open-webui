@@ -21,14 +21,14 @@
 		'text-xs text-base-500 transition-colors hover:text-base-900 dark:text-base-500 dark:hover:text-base-0';
 
 	const exportAllUserChats = async () => {
-		let blob = new Blob([JSON.stringify(await getAllUserChats(localStorage.token))], {
+		let blob = new Blob([JSON.stringify(await getAllUserChats(sessionStorage.token))], {
 			type: 'application/json'
 		});
 		saveAs(blob, `all-chats-export-${Date.now()}.json`);
 	};
 
 	const exportUsers = async () => {
-		const users = await getAllUsers(localStorage.token);
+		const users = await getAllUsers(sessionStorage.token);
 
 		const headers = ['id', 'name', 'email', 'role'];
 
@@ -64,7 +64,7 @@
 				const reader = new FileReader();
 
 				reader.onload = async (e) => {
-					const res = await importConfig(localStorage.token, JSON.parse(e.target.result)).catch(
+					const res = await importConfig(sessionStorage.token, JSON.parse(e.target.result)).catch(
 						(error) => {
 							toast.error(`${error}`);
 						}
@@ -107,7 +107,7 @@
 					id={`${labelId}-control`}
 					class={actionButtonClass}
 					on:click={async () => {
-						const config = await exportConfig(localStorage.token);
+						const config = await exportConfig(sessionStorage.token);
 						const blob = new Blob([JSON.stringify(config)], {
 							type: 'application/json'
 						});
@@ -131,7 +131,7 @@
 						id={`${labelId}-control`}
 						class={actionButtonClass}
 						on:click={() => {
-							downloadDatabase(localStorage.token).catch((error) => {
+							downloadDatabase(sessionStorage.token).catch((error) => {
 								toast.error(`${error}`);
 							});
 						}}

@@ -36,8 +36,8 @@
 		// The month, and always a week ahead.
 		const end = new Date(Math.max(+addDays(shown.at(-1)!, 1), +addDays(today, 7)));
 		const [calendars, found] = await Promise.all([
-			getCalendars(localStorage.token).catch(() => []),
-			getCalendarEvents(localStorage.token, shown[0].toISOString(), end.toISOString()).catch(
+			getCalendars(sessionStorage.token).catch(() => []),
+			getCalendarEvents(sessionStorage.token, shown[0].toISOString(), end.toISOString()).catch(
 				() => []
 			)
 		]);

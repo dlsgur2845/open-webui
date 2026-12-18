@@ -398,7 +398,7 @@
 					if (signal.aborted) return;
 					if (!speaking) break;
 
-					const res = await synthesizeOpenAISpeech(localStorage.token, voiceId, sentence).catch(
+					const res = await synthesizeOpenAISpeech(sessionStorage.token, voiceId, sentence).catch(
 						(error) => {
 							console.error(error);
 							toast.error(`${error}`);
@@ -527,7 +527,7 @@
 			}
 		};
 
-		const chat = await getChatById(localStorage.token, chatId).catch((error) => {
+		const chat = await getChatById(sessionStorage.token, chatId).catch((error) => {
 			toast.error(`${error}`);
 		});
 		if (!chat) {
@@ -579,7 +579,7 @@
 		let feedback = null;
 		if (message?.feedbackId) {
 			feedback = await updateFeedbackById(
-				localStorage.token,
+				sessionStorage.token,
 				message.feedbackId,
 				feedbackItem
 			).catch((error) => {
@@ -589,7 +589,7 @@
 		}
 
 		if (!feedback) {
-			feedback = await createNewFeedback(localStorage.token, feedbackItem).catch((error) => {
+			feedback = await createNewFeedback(sessionStorage.token, feedbackItem).catch((error) => {
 				toast.error(`${error}`);
 			});
 
@@ -609,7 +609,7 @@
 			if (!updatedMessage.annotation?.tags && (message?.content ?? '') !== '') {
 				// attempt to generate tags
 				const tags = await generateTags(
-					localStorage.token,
+					sessionStorage.token,
 					message?.selectedModelId ?? message.model,
 					messages,
 					chatId
@@ -628,7 +628,7 @@
 
 					saveMessage(message.id, taggedMessage);
 					await updateFeedbackById(
-						localStorage.token,
+						sessionStorage.token,
 						taggedMessage.feedbackId,
 						feedbackItem
 					).catch((error) => {

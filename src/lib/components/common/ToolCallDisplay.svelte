@@ -179,7 +179,7 @@
 	let stopLive: (() => void) | undefined;
 	$: background = view?.kind === 'command' ? view.background : undefined;
 	$: liveTarget = background
-		? resolveMachineTarget(background.machineId, $machines ?? [], localStorage.token, {
+		? resolveMachineTarget(background.machineId, $machines ?? [], sessionStorage.token, {
 				chatId: $chatId
 			})
 		: null;

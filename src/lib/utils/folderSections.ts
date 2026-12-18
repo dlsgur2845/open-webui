@@ -12,7 +12,7 @@ type FolderListSettings = {
 /** Saves sidebar folder settings here and to the user's account. */
 export const saveFolderListSettings = (ui: FolderListSettings) => {
 	settings.set({ ...get(settings), ...ui });
-	return updateUserSettings(localStorage.token, { ui }).catch((error) => {
+	return updateUserSettings(sessionStorage.token, { ui }).catch((error) => {
 		toast.error(`${error}`);
 	});
 };

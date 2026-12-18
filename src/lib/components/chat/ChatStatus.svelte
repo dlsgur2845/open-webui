@@ -39,8 +39,8 @@
 
 	const stop = async (child: ChatChild) => {
 		try {
-			if (child.type === 'timer') await deleteChatById(localStorage.token, child.id);
-			else await cancelRunsByChatId(localStorage.token, child.id);
+			if (child.type === 'timer') await deleteChatById(sessionStorage.token, child.id);
+			else await cancelRunsByChatId(sessionStorage.token, child.id);
 		} catch (error) {
 			toast.error(`${error}`);
 		}

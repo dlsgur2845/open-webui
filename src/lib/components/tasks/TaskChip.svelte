@@ -10,7 +10,7 @@
 	export let id: string;
 
 	let task: Task | null = null;
-	$: void getTaskById(localStorage.token, id)
+	$: void getTaskById(sessionStorage.token, id)
 		.then((next) => (task = next))
 		.catch(() => (task = null));
 	$: def = task ? taskStatusDef(task, (key) => $i18n.t(key)) : null;

@@ -139,7 +139,7 @@
 				<button
 					type="button"
 					class="text-action"
-					on:click={() => bridge.connect(localStorage.token)}
+					on:click={() => bridge.connect(sessionStorage.token)}
 				>
 					{$i18n.t('Retry')}
 				</button>

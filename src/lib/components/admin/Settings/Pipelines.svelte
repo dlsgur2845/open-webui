@@ -79,7 +79,7 @@
 			}
 
 			const res = await updatePipelineValves(
-				localStorage.token,
+				sessionStorage.token,
 				pipeline.id,
 				valves,
 				selectedPipelinesUrlIdx
@@ -90,7 +90,7 @@
 			if (res) {
 				toast.success($i18n.t('Valves updated successfully'));
 				setPipelines();
-				models.set(await getModels(localStorage.token));
+				models.set(await getModels(sessionStorage.token));
 				saveHandler();
 			}
 		} else {
@@ -108,12 +108,12 @@
 		savedConfig = null;
 
 		valves_spec = await getPipelineValvesSpec(
-			localStorage.token,
+			sessionStorage.token,
 			pipelines[idx].id,
 			selectedPipelinesUrlIdx
 		);
 		valves = await getPipelineValves(
-			localStorage.token,
+			sessionStorage.token,
 			pipelines[idx].id,
 			selectedPipelinesUrlIdx
 		);
@@ -135,7 +135,7 @@
 
 		if ((PIPELINES_LIST ?? []).length > 0) {
 			console.debug(selectedPipelinesUrlIdx);
-			const loadedPipelines = await getPipelines(localStorage.token, selectedPipelinesUrlIdx);
+			const loadedPipelines = await getPipelines(sessionStorage.token, selectedPipelinesUrlIdx);
 			pipelines = loadedPipelines;
 
 			if (loadedPipelines.length > 0) {
@@ -150,7 +150,7 @@
 	const addPipelineHandler = async () => {
 		downloading = true;
 		const res = await downloadPipeline(
-			localStorage.token,
+			sessionStorage.token,
 			pipelineDownloadUrl,
 			selectedPipelinesUrlIdx
 		).catch((error) => {
@@ -161,7 +161,7 @@
 		if (res) {
 			toast.success($i18n.t('Pipeline downloaded successfully'));
 			setPipelines();
-			models.set(await getModels(localStorage.token));
+			models.set(await getModels(sessionStorage.token));
 		}
 
 		downloading = false;
@@ -175,7 +175,7 @@
 
 			console.log(file);
 
-			const res = await uploadPipeline(localStorage.token, file, selectedPipelinesUrlIdx).catch(
+			const res = await uploadPipeline(sessionStorage.token, file, selectedPipelinesUrlIdx).catch(
 				(error) => {
 					console.error(error);
 					toast.error($i18n.t('Something went wrong :/'));
@@ -186,7 +186,7 @@
 			if (res) {
 				toast.success($i18n.t('Pipeline downloaded successfully'));
 				setPipelines();
-				models.set(await getModels(localStorage.token));
+				models.set(await getModels(sessionStorage.token));
 			}
 		} else {
 			toast.error($i18n.t('No file selected'));
@@ -211,7 +211,7 @@
 		}
 
 		const res = await deletePipeline(
-			localStorage.token,
+			sessionStorage.token,
 			pipeline.id,
 			selectedPipelinesUrlIdx
 		).catch((error) => {
@@ -222,12 +222,12 @@
 		if (res) {
 			toast.success($i18n.t('Pipeline deleted successfully'));
 			setPipelines();
-			models.set(await getModels(localStorage.token));
+			models.set(await getModels(sessionStorage.token));
 		}
 	};
 
 	onMount(async () => {
-		PIPELINES_LIST = await getPipelinesList(localStorage.token);
+		PIPELINES_LIST = await getPipelinesList(sessionStorage.token);
 		console.log(PIPELINES_LIST);
 
 		const pipelinesList = PIPELINES_LIST ?? [];

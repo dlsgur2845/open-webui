@@ -75,7 +75,7 @@
 		);
 		const detected = wantsKey
 			? null
-			: await getConnectorAuth(localStorage.token, connector.url).catch(() => null);
+			: await getConnectorAuth(sessionStorage.token, connector.url).catch(() => null);
 		catalogConnector = {
 			type: connector.type,
 			url: connector.url,
@@ -135,7 +135,7 @@
 	};
 
 	const updateHandler = async () => {
-		const res = await setToolServerConnections(localStorage.token, {
+		const res = await setToolServerConnections(sessionStorage.token, {
 			TOOL_SERVER_CONNECTIONS: servers
 		}).catch((err) => {
 			toast.error($i18n.t('Failed to save connections'));
@@ -144,12 +144,12 @@
 
 		if (res) {
 			toast.success($i18n.t('Connections saved successfully'));
-			tools.set(await getTools(localStorage.token));
+			tools.set(await getTools(sessionStorage.token));
 		}
 	};
 
 	const saveMachines = async () => {
-		const res = await setMachineConnections(localStorage.token, {
+		const res = await setMachineConnections(sessionStorage.token, {
 			MACHINE_CONNECTIONS: machineConnections
 		}).catch((err) => {
 			toast.error($i18n.t('Failed to save machines'));
@@ -161,12 +161,12 @@
 			await config.set(await getBackendConfig());
 
 			// Refresh the machines store so changes are reflected immediately
-			const systemMachines = await getMachines(localStorage.token);
+			const systemMachines = await getMachines(sessionStorage.token);
 			const systemEntries = systemMachines.map((t) => ({
 				...t,
 				url: `${WEBUI_API_BASE_URL}/machines/${t.id}`,
 				name: t.name,
-				key: localStorage.token,
+				key: sessionStorage.token,
 				config: t.config ?? {}
 			}));
 			machines.set(systemEntries as any);
@@ -177,7 +177,7 @@
 		if (/^(ssh|local):\/\//.test(String(server.url ?? ''))) {
 			// Installed over SSH or on this computer: the backend already saved the machine.
 			// Reload the list, then apply the rest of the form (name, access, options) to it.
-			const res = await getMachineConnections(localStorage.token).catch(() => null);
+			const res = await getMachineConnections(sessionStorage.token).catch(() => null);
 			machineConnections = (res?.MACHINE_CONNECTIONS ?? machineConnections) as MachineConnection[];
 			machineConnections = (machineConnections ?? []).map((c) =>
 				c.id === server.id
@@ -215,8 +215,8 @@
 		$socket?.on('events', machinesChanged);
 
 		const [serverRes, machineRes] = await Promise.all([
-			getToolServerConnections(localStorage.token).catch(() => null),
-			getMachineConnections(localStorage.token).catch(() => null)
+			getToolServerConnections(sessionStorage.token).catch(() => null),
+			getMachineConnections(sessionStorage.token).catch(() => null)
 		]);
 
 		// A list that failed to load stays null, so saving can't overwrite what is stored.
@@ -240,7 +240,7 @@
 	// An SSH install or upgrade finished (here or in another tab): show the machine's new state.
 	const machinesChanged = async (event: { data?: { type?: string } }) => {
 		if (event?.data?.type !== 'machines:changed') return;
-		const res = await getMachineConnections(localStorage.token).catch(() => null);
+		const res = await getMachineConnections(sessionStorage.token).catch(() => null);
 		if (res?.MACHINE_CONNECTIONS) {
 			machineConnections = res.MACHINE_CONNECTIONS as MachineConnection[];
 		}
@@ -260,7 +260,7 @@
 	bind:show={showConnectorCatalogModal}
 	title={$i18n.t('settings.admin.integrations.searchConnectors.label')}
 	emptyText={$i18n.t('No connectors found')}
-	load={async () => (await getConnectorsCatalog(localStorage.token)).connectors}
+	load={async () => (await getConnectorsCatalog(sessionStorage.token)).connectors}
 	subtitle={(connector) => connector.description}
 	tooltip={(connector) => connector.url}
 	onSelect={selectConnector}

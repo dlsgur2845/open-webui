@@ -28,7 +28,7 @@
 
 	const load = async () => {
 		try {
-			automations = await getFolderAutomations(localStorage.token, id);
+			automations = await getFolderAutomations(sessionStorage.token, id);
 		} catch (error) {
 			toast.error(`${error}`);
 		} finally {

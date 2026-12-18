@@ -81,7 +81,7 @@
 
 	onMount(() => {
 		mounted = true;
-		refreshActivity(localStorage.token, ACTIVITY_LIMIT);
+		refreshActivity(sessionStorage.token, ACTIVITY_LIMIT);
 	});
 </script>
 

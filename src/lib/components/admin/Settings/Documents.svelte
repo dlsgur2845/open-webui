@@ -299,7 +299,7 @@
 			};
 		}
 
-		const res = await updateEmbeddingConfig(localStorage.token, payload).catch(async (error) => {
+		const res = await updateEmbeddingConfig(sessionStorage.token, payload).catch(async (error) => {
 			toast.error(`${error}`);
 			await setEmbeddingConfig();
 			return null;
@@ -422,7 +422,7 @@
 		}
 
 		try {
-			const res = await updateRAGConfig(localStorage.token, {
+			const res = await updateRAGConfig(sessionStorage.token, {
 				...RAGConfig,
 				// Convert null (from cleared number inputs) to empty string so the backend
 				// can distinguish "clear this field" from "don't change this field"
@@ -480,7 +480,7 @@
 	};
 
 	const setEmbeddingConfig = async () => {
-		const embeddingConfig = await getEmbeddingConfig(localStorage.token);
+		const embeddingConfig = await getEmbeddingConfig(sessionStorage.token);
 
 		if (embeddingConfig) {
 			RAG_EMBEDDING_ENGINE = embeddingConfig.RAG_EMBEDDING_ENGINE;
@@ -506,7 +506,7 @@
 	onMount(async () => {
 		await setEmbeddingConfig();
 
-		const config = await getRAGConfig(localStorage.token);
+		const config = await getRAGConfig(sessionStorage.token);
 		config.ALLOWED_FILE_EXTENSIONS = (config?.ALLOWED_FILE_EXTENSIONS ?? []).join(', ');
 
 		config.DOCLING_PARAMS =
@@ -566,7 +566,7 @@
 					.join(' · ');
 
 	onMount(() => {
-		getReindexStatus(localStorage.token)
+		getReindexStatus(sessionStorage.token)
 			.then((res) => {
 				if (res?.running) reindex ??= { stage: null, done: 0, total: 0, failed: 0 };
 			})
@@ -611,7 +611,7 @@
 <ResetUploadDirConfirmDialog
 	bind:show={showResetUploadDirConfirm}
 	on:confirm={async () => {
-		const res = await deleteAllFiles(localStorage.token).catch((error) => {
+		const res = await deleteAllFiles(sessionStorage.token).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -625,7 +625,7 @@
 <ResetVectorDBConfirmDialog
 	bind:show={showResetConfirm}
 	on:confirm={async () => {
-		const res = await resetVectorDB(localStorage.token).catch((error) => {
+		const res = await resetVectorDB(sessionStorage.token).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -645,7 +645,7 @@
 		'Rebuild memory, knowledge search, and file vectors with the current embedding model. It runs in the background; search may return partial results until it finishes.'
 	)}
 	on:confirm={async () => {
-		const res = await startReindex(localStorage.token).catch((error) => {
+		const res = await startReindex(sessionStorage.token).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -2104,7 +2104,7 @@
 								return;
 							}
 
-							const res = await stopReindex(localStorage.token).catch((error) => {
+							const res = await stopReindex(sessionStorage.token).catch((error) => {
 								toast.error(`${error}`);
 								return null;
 							});

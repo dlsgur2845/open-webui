@@ -55,10 +55,10 @@
 	const loadLibraryCounts = async () => {
 		const [notes, canvases, artifacts] = await Promise.all([
 			canViewNotes
-				? searchNotes(localStorage.token, null, null, null, null, 1).catch(() => null)
+				? searchNotes(sessionStorage.token, null, null, null, null, 1).catch(() => null)
 				: null,
-			$canUseCanvas ? searchCanvases(localStorage.token, { page: 1 }).catch(() => null) : null,
-			$canUseArtifacts ? searchArtifacts(localStorage.token, { page: 1 }).catch(() => null) : null
+			$canUseCanvas ? searchCanvases(sessionStorage.token, { page: 1 }).catch(() => null) : null,
+			$canUseArtifacts ? searchArtifacts(sessionStorage.token, { page: 1 }).catch(() => null) : null
 		]);
 		libraryCounts.set({
 			notes: notes?.total ?? null,

@@ -42,7 +42,7 @@
 		menu.close();
 		const previous = item.folder_id;
 		const moved = await (isCanvas ? updateCanvasFolderId : updateArtifactFolderId)(
-			localStorage.token,
+			sessionStorage.token,
 			item.id,
 			folderId
 		).catch((error) => {
@@ -136,7 +136,7 @@
 						<EllipsisHorizontal className="size-3.5" />
 					</button>
 					<DropdownMenu slot="content" className="w-40">
-						<button type="button" on:click={() => togglePin(localStorage.token, pinType, item.id)}>
+						<button type="button" on:click={() => togglePin(sessionStorage.token, pinType, item.id)}>
 							{#if isPinned($pins, pinType, item.id)}
 								<PinSlash className="size-3.5" />
 								<span class="flex-1 text-start">{$i18n.t('Unpin')}</span>

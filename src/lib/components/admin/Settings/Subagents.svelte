@@ -69,7 +69,7 @@
 
 	onMount(async () => {
 		try {
-			const config = await getSubagentsConfig(localStorage.token);
+			const config = await getSubagentsConfig(sessionStorage.token);
 			enabled = config?.ENABLE_SUBAGENTS ?? false;
 			maxConcurrent = config?.SUBAGENTS_MAX_CONCURRENT ?? null;
 			maxAsync = config?.SUBAGENTS_MAX_ASYNC ?? null;
@@ -90,7 +90,7 @@
 	const save = async () => {
 		saving = true;
 		try {
-			await setSubagentsConfig(localStorage.token, {
+			await setSubagentsConfig(sessionStorage.token, {
 				ENABLE_SUBAGENTS: enabled,
 				SUBAGENTS_MAX_CONCURRENT: maxConcurrent ?? null,
 				SUBAGENTS_MAX_ASYNC: maxAsync ?? null,

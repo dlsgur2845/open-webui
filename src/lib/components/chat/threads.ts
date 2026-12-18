@@ -8,7 +8,7 @@ export const createChatThreads = (chatId: string) => {
 	const { subscribe } = readable<ChatChild[]>([], (set) => {
 		let threads: ChatChild[] = [];
 		reload = async () => {
-			const result = await getChatChildren(localStorage.token, chatId).catch(() => null);
+			const result = await getChatChildren(sessionStorage.token, chatId).catch(() => null);
 			if (result) set((threads = result));
 		};
 

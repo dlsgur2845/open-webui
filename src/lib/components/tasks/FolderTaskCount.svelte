@@ -10,7 +10,7 @@
 
 	let count = 0;
 	$: if ($config?.features?.enable_tasks && folderId)
-		void countFolderTasks(localStorage.token, folderId)
+		void countFolderTasks(sessionStorage.token, folderId)
 			.then((result) => (count = result.count))
 			.catch(() => (count = 0));
 </script>

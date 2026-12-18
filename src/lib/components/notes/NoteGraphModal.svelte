@@ -23,7 +23,7 @@
 	let shown: string[] = ['orphans'];
 
 	$: if (show)
-		getNoteGraph(localStorage.token)
+		getNoteGraph(sessionStorage.token)
 			.then((result) => (graph = result))
 			.catch(() => (graph = null));
 

@@ -84,7 +84,7 @@ export const createNoteDirectory = () => {
 
 	const load = (noteId: string) => {
 		if (notes.has(noteId) || loading.has(noteId)) return loading.get(noteId);
-		const promise = getNoteById(localStorage.token, noteId)
+		const promise = getNoteById(sessionStorage.token, noteId)
 			.then((note) => {
 				notes.set(noteId, note ?? null);
 			})

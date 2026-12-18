@@ -120,7 +120,7 @@
 
 			<button
 				class="flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] select-none cursor-pointer hover:bg-base-100 dark:hover:bg-base-900"
-				on:click={() => togglePin(localStorage.token, 'folder', folderId)}
+				on:click={() => togglePin(sessionStorage.token, 'folder', folderId)}
 			>
 				{#if isPinned($pins, 'folder', folderId)}
 					<PinSlashIcon className="size-3.5" strokeWidth="1.5" />

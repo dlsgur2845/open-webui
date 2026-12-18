@@ -16,7 +16,7 @@
 	let page: TaskPage | null = null;
 
 	const load = async () => {
-		page = await getTasks(localStorage.token, {
+		page = await getTasks(sessionStorage.token, {
 			assigned_to_me: true,
 			category: openCategories,
 			sort_by: 'due_date',
@@ -24,7 +24,7 @@
 		}).catch(() => null);
 	};
 	const update = async (task: Task, changes: { status?: string; due_date?: string | null }) => {
-		await updateTaskById(localStorage.token, task.id, changes).catch((error) =>
+		await updateTaskById(sessionStorage.token, task.id, changes).catch((error) =>
 			toast.error(`${error}`)
 		);
 		load();

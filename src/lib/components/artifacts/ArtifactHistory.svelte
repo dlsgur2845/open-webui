@@ -40,10 +40,10 @@
 		loading = true;
 		failed = false;
 		try {
-			history = await getArtifactHistory(localStorage.token, artifact.id, page);
+			history = await getArtifactHistory(sessionStorage.token, artifact.id, page);
 			current =
 				history.find((entry) => entry.id === artifact.version_id) ??
-				(await getArtifactHistoryEntry(localStorage.token, artifact.id, artifact.version_id));
+				(await getArtifactHistoryEntry(sessionStorage.token, artifact.id, artifact.version_id));
 		} catch (e) {
 			failed = true;
 			toast.error(`${e}`);
@@ -54,7 +54,7 @@
 
 	const deleteVersion = async () => {
 		try {
-			await deleteArtifactHistoryVersion(localStorage.token, artifact.id, deleteVersionId);
+			await deleteArtifactHistoryVersion(sessionStorage.token, artifact.id, deleteVersionId);
 			if (selected?.id === deleteVersionId) selected = null;
 			page = 1;
 			await loadHistory();
@@ -69,7 +69,7 @@
 		restoring = true;
 		try {
 			onChange(
-				await setArtifactVersion(localStorage.token, artifact.id, selected.id, artifact.version_id)
+				await setArtifactVersion(sessionStorage.token, artifact.id, selected.id, artifact.version_id)
 			);
 			selected = null;
 		} catch (e) {

@@ -141,6 +141,7 @@
 	import ConfirmDialog from '../common/ConfirmDialog.svelte';
 	let stopTerminalChoice: ((stop: boolean) => void) | null = null;
 	import SplitPanel from '../icons/SplitPanel.svelte';
+	import SessionTimer from '$lib/components/layout/SessionTimer.svelte';
 	import {
 		folderSessionId,
 		isFolderSessionId,
@@ -543,7 +544,7 @@
 		const target = resolveMachineTarget(
 			tab.machineId,
 			$machines ?? [],
-			localStorage.token ?? '',
+			sessionStorage.token ?? '',
 			tab.target?.context ?? {
 				// A session that came along with a chat stays under that chat.
 				chatId: (tab.kind !== 'chat' && tab.chatId) || panelChatId,
@@ -824,7 +825,7 @@
 		if (tab.machineId) {
 			const target =
 				tab.target ??
-				resolveMachineTarget(tab.machineId, $machines ?? [], localStorage.token, {
+				resolveMachineTarget(tab.machineId, $machines ?? [], sessionStorage.token, {
 					chatId: panelChatId,
 					modelId: modelId ?? null
 				});
@@ -903,7 +904,7 @@
 	};
 	const openNewCanvas = async () => {
 		const canvas = await createCanvas(
-			localStorage.token,
+			sessionStorage.token,
 			$i18n.t('Untitled canvas'),
 			mainTabFolder?.id
 		).catch((error) => {
@@ -1040,7 +1041,7 @@
 	};
 	const openGit = (machineId: string, root: string, sourceModelId = modelId) => {
 		if (!isMachineReachable(machineId)) return;
-		const target = resolveMachineTarget(machineId, $machines ?? [], localStorage.token, {
+		const target = resolveMachineTarget(machineId, $machines ?? [], sessionStorage.token, {
 			chatId: panelChatId,
 			modelId: sourceModelId ?? null
 		});
@@ -1429,7 +1430,7 @@
 			return;
 		}
 		const target = machineId
-			? resolveMachineTarget(machineId, $machines ?? [], localStorage.token ?? '', {
+			? resolveMachineTarget(machineId, $machines ?? [], sessionStorage.token ?? '', {
 					chatId: panelChatId,
 					modelId: modelId ?? null
 				})
@@ -1919,7 +1920,7 @@
 	};
 	$: selectedConnection =
 		supportsMachineFiles && isMounted
-			? resolveMachineTarget($selectedMachineId, $machines ?? [], localStorage.token ?? '', {
+			? resolveMachineTarget($selectedMachineId, $machines ?? [], sessionStorage.token ?? '', {
 					chatId: panelChatId,
 					modelId: modelId ?? null
 				})
@@ -2037,7 +2038,7 @@
 		const request = $showFileNav;
 		showFileNav.set(null);
 		if (request.chatId === chatId && isMachineReachable(request.machineId)) {
-			const target = resolveMachineTarget(request.machineId, $machines ?? [], localStorage.token, {
+			const target = resolveMachineTarget(request.machineId, $machines ?? [], sessionStorage.token, {
 				chatId: panelChatId,
 				modelId
 			});
@@ -3077,6 +3078,11 @@
 			<div class="flex shrink-0 items-center gap-2">
 				{@render chatTabBarActions[group.activeId]?.()}
 			</div>
+		{/if}
+		{#if !fullWidth || (layoutRects.groups[group.id]?.top === 0 && layoutRects.groups[group.id].left + layoutRects.groups[group.id].width > 0.999)}
+			<!-- 로그아웃 타이머: 큰 화면에서는 오른쪽 위 탭 줄의 끝(분할 버튼 왼쪽)에 한 번만 놓는다(조건은 위의 pe-10 과 같다).
+			     작은 화면에서는 탭 서랍이 채팅 상단 바를 덮으므로 서랍의 탭 줄(닫기 버튼 왼쪽)에도 놓는다. -->
+			<SessionTimer inline />
 		{/if}
 		{#if !fullWidth && (!isLargeScreen || group.id === tabs.groups[0].id)}
 			<button

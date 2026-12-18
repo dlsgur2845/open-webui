@@ -24,8 +24,8 @@
 		error = '';
 		try {
 			preview = userId
-				? await getUserPreview(localStorage.token, userId)
-				: await getGroupPreview(localStorage.token, groupId);
+				? await getUserPreview(sessionStorage.token, userId)
+				: await getGroupPreview(sessionStorage.token, groupId);
 		} catch (e) {
 			error = String(e);
 		} finally {

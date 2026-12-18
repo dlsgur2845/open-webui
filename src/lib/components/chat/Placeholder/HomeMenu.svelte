@@ -42,7 +42,7 @@
 
 	const save = async (widgets: HomeWidget[]) => {
 		settings.set({ ...$settings, homeWidgets: widgets });
-		await updateUserSettings(localStorage.token, { ui: { homeWidgets: widgets } }).catch((error) =>
+		await updateUserSettings(sessionStorage.token, { ui: { homeWidgets: widgets } }).catch((error) =>
 			toast.error(`${error}`)
 		);
 	};
@@ -78,14 +78,14 @@
 			placeholder: $i18n.t('Search automations'),
 			// One that only runs code, or posts in a channel, has no reply to show.
 			search: async (query: string) =>
-				(await getAutomationItems(localStorage.token, query, null, 1, null, 'mine')).items.filter(
+				(await getAutomationItems(sessionStorage.token, query, null, 1, null, 'mine')).items.filter(
 					({ data }) => data.action.type === 'prompt' && data.action.target?.type !== 'channel'
 				)
 		},
 		note: {
 			placeholder: $i18n.t('Search notes'),
 			search: async (query: string) =>
-				(await searchNotes(localStorage.token, query)).items.map(
+				(await searchNotes(sessionStorage.token, query)).items.map(
 					({ id, title }: { id: string; title: string }) => ({ id, name: title })
 				)
 		},
@@ -111,7 +111,7 @@
 	let searchTimer: ReturnType<typeof setTimeout>;
 
 	const search = async (text: string) => {
-		const result = await searchArtifacts(localStorage.token, { query: text.trim() }).catch(
+		const result = await searchArtifacts(sessionStorage.token, { query: text.trim() }).catch(
 			(error) => {
 				toast.error(`${error}`);
 				return null;

@@ -46,7 +46,7 @@
 
 	const load = async () => {
 		try {
-			artifact = await getArtifactById(localStorage.token, widget.id);
+			artifact = await getArtifactById(sessionStorage.token, widget.id);
 			unavailable = false;
 		} catch {
 			artifact = null;

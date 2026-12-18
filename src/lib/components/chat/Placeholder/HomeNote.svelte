@@ -26,7 +26,7 @@
 	const load = async () => {
 		if (writing) return;
 		try {
-			note = await getNoteById(localStorage.token, id);
+			note = await getNoteById(sessionStorage.token, id);
 			directory.set(note);
 			unavailable = false;
 		} catch {

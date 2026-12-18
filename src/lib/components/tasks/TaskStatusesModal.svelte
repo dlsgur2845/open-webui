@@ -32,7 +32,7 @@
 			];
 
 	const save = async (next: StatusEntry[]) => {
-		const updated = await updateFolderById(localStorage.token, folderId, {
+		const updated = await updateFolderById(sessionStorage.token, folderId, {
 			meta: { statuses: next }
 		});
 		if (!updated) return;

@@ -69,12 +69,12 @@
 	let showEditUserModal = false;
 
 	const refreshConfig = async () => {
-		const res = await getBackendConfig(localStorage.token).catch(() => null);
+		const res = await getBackendConfig(sessionStorage.token).catch(() => null);
 		if (res) config.set(res);
 	};
 
 	const deleteUserHandler = async (id) => {
-		const res = await deleteUserById(localStorage.token, id).catch((error) => {
+		const res = await deleteUserById(sessionStorage.token, id).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -90,7 +90,7 @@
 	};
 
 	const archiveUserHandler = async (id, archive) => {
-		const res = await archiveUserById(localStorage.token, id, archive).catch((error) => {
+		const res = await archiveUserById(sessionStorage.token, id, archive).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -138,7 +138,7 @@
 		const { signal } = searchController;
 		try {
 			const res = await getUsers(
-				localStorage.token,
+				sessionStorage.token,
 				query,
 				orderBy,
 				direction,
@@ -192,7 +192,7 @@
 
 	onMount(async () => {
 		refreshConfig();
-		groups = (await getGroups(localStorage.token).catch(() => null)) ?? [];
+		groups = (await getGroups(sessionStorage.token).catch(() => null)) ?? [];
 	});
 
 	onDestroy(() => {

@@ -65,7 +65,7 @@
 
 	// Every model the connections offer, synced ones included, as the backend lists them.
 	const loadConnectionModels = async () => {
-		connectionModels = (await getImageConnectionModels(localStorage.token).catch(() => [])) ?? [];
+		connectionModels = (await getImageConnectionModels(sessionStorage.token).catch(() => [])) ?? [];
 	};
 
 	const getModelOptions = (models: ImageModel[], capability: ImageCapability) =>
@@ -80,7 +80,7 @@
 	$: editModelOptions = getModelOptions(connectionModels, 'image_edit');
 
 	const save = async (next: ImagesConfig) => {
-		const res = await updateConfig(localStorage.token, next).catch((error) => {
+		const res = await updateConfig(sessionStorage.token, next).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
@@ -123,7 +123,7 @@
 	onMount(async () => {
 		if ($user?.role !== 'admin') return;
 
-		const res = await getConfig(localStorage.token).catch((error) => {
+		const res = await getConfig(sessionStorage.token).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});

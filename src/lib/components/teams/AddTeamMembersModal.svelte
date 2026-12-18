@@ -22,7 +22,7 @@
 	const submitHandler = async () => {
 		if (userIds.length === 0) return;
 		loading = true;
-		const res = await addTeamMembers(localStorage.token, teamId, userIds).catch((error) => {
+		const res = await addTeamMembers(sessionStorage.token, teamId, userIds).catch((error) => {
 			toast.error(`${error}`);
 			return null;
 		});
