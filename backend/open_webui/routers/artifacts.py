@@ -31,7 +31,7 @@ from open_webui.utils.artifacts import (
     set_artifact_version,
     update_artifact,
 )
-from open_webui.utils.auth import get_verified_user
+from open_webui.utils.auth import get_verified_user, restrict_admin
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -249,10 +249,11 @@ async def update_artifact_access_by_id(
     await emit_to_artifact(id, 'artifact:access:updated', {})
     # Whoever lost access stops hearing about changes.
     revoked.discard(artifact.user_id)
+    # DISABLE_ADMIN 배포에서는 DB 의 role 이 admin 이어도 일반 사용자이므로 권한을 잃으면 방에서 내보낸다
     left = [
         other.id
         for other in await Users.get_users_by_user_ids(list(revoked), db=db)
-        if other.role != 'admin' and not await has_artifact_access(other.id, artifact, 'read', db)
+        if restrict_admin(other).role != 'admin' and not await has_artifact_access(other.id, artifact, 'read', db)
     ]
     if left:
         await leave_room_for_users(f'artifact:{id}', left)

@@ -1209,7 +1209,8 @@
 							</svg>
 						</button>
 					</VideoInputMenu>
-				{:else if !bridge}
+				{:else if !bridge && ($config?.features?.enable_image_capture ?? true)}
+					<!-- 화면·카메라 캡처 토글(enable_image_capture)이 꺼져 있으면 통화 화면의 카메라·화면 공유도 내지 않는다 -->
 					<Tooltip content={$i18n.t('Camera')}>
 						<button
 							aria-label={$i18n.t('Camera')}

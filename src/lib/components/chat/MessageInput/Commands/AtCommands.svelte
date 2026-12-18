@@ -4,7 +4,7 @@
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import type { Readable } from 'svelte/store';
 
-	import { folders, settings, machines, user } from '$lib/stores';
+	import { config, folders, settings, machines, user } from '$lib/stores';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import { getFolders } from '$lib/apis/folders';
 	import { searchKnowledgeBases, searchKnowledgeFiles } from '$lib/apis/knowledge';
@@ -63,7 +63,10 @@
 
 	$: filteredModels = query ? fuse.search(query).map((e) => e.item) : modelItems;
 	let webUploadEnabled: boolean = true;
-	$: webUploadEnabled = $user?.role === 'admin' || ($user?.permissions?.chat?.web_upload ?? true);
+	// 웹페이지 첨부 토글(enable_webpage_attachment)이 꺼져 있으면 주소를 쳐도 웹·유튜브 첨부 항목을 내지 않는다
+	$: webUploadEnabled =
+		($config?.features?.enable_webpage_attachment ?? true) &&
+		($user?.role === 'admin' || ($user?.permissions?.chat?.web_upload ?? true));
 	$: knowledgeResults = [
 		...filesystemItems,
 		...(query.startsWith('http')

@@ -1932,6 +1932,10 @@ async def index_file(
         except Exception as e:
             log.exception(e)
             error = str(e)
+            # 처리 실패의 원문에는 문서 추출·임베딩 서버의 주소나 응답이 들어 있을 수 있다. 원문은 위 로그에만 남기고,
+            # 파일 상태·응답에는 고정 문구를 쓴다. 사용자가 스스로 고칠 수 있는 두 가지("내용이 비어 있음", "중복된 내용")만 그대로 알려 준다.
+            if error not in (ERROR_MESSAGES.EMPTY_CONTENT, ERROR_MESSAGES.DUPLICATE_CONTENT):
+                error = ERROR_MESSAGES.FILE_PROCESSING_FAILED
             # Fresh session for error status update.
             async with get_async_db() as session:
                 await Files.update_file_data_by_id(

@@ -39,7 +39,7 @@ from open_webui.utils.access_control import (
 from open_webui.utils.access_control.files import has_access_to_note_files
 from open_webui.utils.access_control.folders import has_folder_move_access, has_folder_write_access
 from open_webui.utils.access_control.notes import has_note_access
-from open_webui.utils.auth import get_admin_user, get_verified_user
+from open_webui.utils.auth import get_admin_user, get_verified_user, restrict_admin
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -94,7 +94,10 @@ async def leave_note_rooms_for_revoked_users(
     users = await Users.get_users_by_user_ids(list(revoked_user_ids), db=db)
     # Admins retain access to notes regardless of grants, and the note's folder may still give it.
     user_ids = [
-        user.id for user in users if user.role != 'admin' and not await has_note_access(user.id, note, 'read', db)
+        user.id
+        for user in users
+        # DISABLE_ADMIN 배포에서는 DB 의 role 이 admin 이어도 일반 사용자이므로 권한을 잃으면 방에서 내보낸다
+        if restrict_admin(user).role != 'admin' and not await has_note_access(user.id, note, 'read', db)
     ]
     for room in note_rooms(note):
         await leave_room_for_users(room, user_ids)

@@ -608,14 +608,35 @@ def get_citation_source_from_tool_result(
 
 RESPONSE_COMPLETION_RESPONSE_FIELDS = ('error', 'id', 'output', 'usage')
 
+# 외부 모델 서버가 응답 도중(HTTP 200 본문 안에서) 준 오류의 원문은 서버 로그에만 남기고,
+# 화면으로 가는 이벤트와 DB 의 대화 기록에는 이 고정 문구를 쓴다. HTTP 오류 상태(≥400)는
+# routers/openai.py·ollama.py 가 같은 문구로 바꾸고, 여기는 그 뒤에 남는 경로를 막는다.
+PROVIDER_ERROR_MESSAGE = 'An error occurred. Please contact the administrator.'
+
+
+def mask_provider_error(error):
+    """오류 값의 모양(문자열 / dict)은 지키고 내용만 고정 문구로 바꾼다."""
+    if isinstance(error, dict):
+        return {'message': PROVIDER_ERROR_MESSAGE}
+    return PROVIDER_ERROR_MESSAGE
+
 
 def get_response_completion_event_data(event: dict) -> dict:
     """Build the data payload for response:completion events."""
     response = event.get('response')
     if not isinstance(response, dict):
+        # Responses API 의 `error` 이벤트는 오류 원문을 message 에 싣는다
+        if event.get('type') == 'error':
+            return {
+                'type': 'error',
+                **{key: event[key] for key in ('sequence_number', 'output_index') if key in event},
+                'message': PROVIDER_ERROR_MESSAGE,
+            }
         return event
 
     response_data = {key: response[key] for key in RESPONSE_COMPLETION_RESPONSE_FIELDS if key in response}
+    if response_data.get('error'):
+        response_data['error'] = mask_provider_error(response_data['error'])
 
     return {
         **event,
@@ -4530,6 +4551,11 @@ async def non_streaming_chat_response_handler(response, ctx):
                     error = str(error)
 
                 log.error('Provider returned error (non-streaming): %s', error)
+                # 원문은 위 로그에만 남긴다. 아래에서 response_data 를 통째로 이벤트에 싣는 경우가 있어 그 안의 원문도 바꾼다
+                error = PROVIDER_ERROR_MESSAGE
+                response_data['error'] = mask_provider_error(response_data['error'])
+                if choices and isinstance(choices[0], dict) and choices[0].get('error'):
+                    choices[0]['error'] = mask_provider_error(choices[0]['error'])
 
                 if save_to_chat:
                     await Chats.upsert_message_to_chat_by_id_and_message_id(
@@ -5479,6 +5505,9 @@ async def streaming_chat_response_handler(response, ctx):
                                 raw_obj = JSONCodec.loads(data)
                                 raw_error = raw_obj.get('error') if isinstance(raw_obj, dict) else None
                                 if raw_error:
+                                    # 원문은 로그에만 남긴다
+                                    log.error('Provider returned error (streaming, raw line): %s', raw_error)
+                                    raw_error = mask_provider_error(raw_error)
                                     finish_reason = 'failed'
                                     if save_to_chat:
                                         try:
@@ -5605,6 +5634,8 @@ async def streaming_chat_response_handler(response, ctx):
                                             log.error(
                                                 'Provider returned error (streaming): %s', response_metadata['error']
                                             )
+                                            # 원문은 위 로그에만 남긴다
+                                            response_metadata['error'] = mask_provider_error(response_metadata['error'])
                                             if save_to_chat:
                                                 try:
                                                     await Chats.upsert_message_to_chat_by_id_and_message_id(
@@ -5662,6 +5693,12 @@ async def streaming_chat_response_handler(response, ctx):
                                         await flush_pending_delta_data()
                                         finish_reason = 'failed'
                                         log.error('Provider returned error (streaming): %s', error)
+                                        # 원문은 위 로그에만 남긴다. 이 청크는 아래에서 통째로 화면에 전달되기도 하므로 그 안의 원문도 바꾼다
+                                        error = mask_provider_error(error)
+                                        if data.get('error'):
+                                            data['error'] = error
+                                        if choices and isinstance(choices[0], dict) and choices[0].get('error'):
+                                            choices[0]['error'] = mask_provider_error(choices[0]['error'])
                                         if save_to_chat:
                                             try:
                                                 await Chats.upsert_message_to_chat_by_id_and_message_id(

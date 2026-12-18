@@ -158,6 +158,8 @@ class ERROR_MESSAGES(str, Enum):
     DUPLICATE_CONTENT = '중복된 내용이 감지되었습니다. 고유한 내용을 제공해주세요.'
     # Extracted content is not available for this file. Please ensure that the file is processed before proceeding.
     FILE_NOT_PROCESSED = '이 파일에서 추출된 내용을 사용할 수 없습니다. 파일이 처리되었는지 확인해주세요.'
+    # (커스텀) 파일 처리 실패의 원문(문서 추출·임베딩 서버의 주소나 응답이 들어 있을 수 있다) 대신 사용자에게 보여 주는 문구
+    FILE_PROCESSING_FAILED = '파일을 처리하지 못했습니다. 관리자에게 문의하세요.'
 
     # The password does not meet the required validation criteria.
     INVALID_PASSWORD = lambda err='': err if err else '비밀번호가 요구 조건을 충족하지 않습니다.'

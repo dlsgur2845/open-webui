@@ -13,7 +13,7 @@ from open_webui.socket.main import close_canvas, leave_room_for_users, sio
 from open_webui.utils.access_control import filter_allowed_access_grants, has_permission, validate_access_grants
 from open_webui.utils.access_control.canvases import has_canvas_access
 from open_webui.utils.access_control.folders import has_folder_move_access, has_folder_write_access
-from open_webui.utils.auth import get_verified_user
+from open_webui.utils.auth import get_verified_user, restrict_admin
 from open_webui.utils.canvases import read_canvas_data, resolve_refs
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -205,10 +205,11 @@ async def update_canvas_access_by_id(
     revoked.discard(canvas.user_id)
     from open_webui.models.users import Users
 
+    # DISABLE_ADMIN 배포에서는 DB 의 role 이 admin 이어도 일반 사용자이므로 권한을 잃으면 방에서 내보낸다
     left = [
         other.id
         for other in await Users.get_users_by_user_ids(list(revoked), db=db)
-        if other.role != 'admin' and not await has_canvas_access(other.id, canvas, 'read', db)
+        if restrict_admin(other).role != 'admin' and not await has_canvas_access(other.id, canvas, 'read', db)
     ]
     if left:
         await leave_room_for_users(f'doc_canvas:{id}', left)

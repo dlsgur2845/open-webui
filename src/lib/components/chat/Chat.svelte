@@ -2896,6 +2896,12 @@
 	};
 
 	const uploadWeb = async (urls) => {
+		// 웹페이지 첨부 토글(enable_webpage_attachment)이 꺼진 서버에서는 어느 경로로 들어와도 첨부하지 않는다
+		// (입력 메뉴의 버튼, # · @ 명령, 주소창의 ?load-url= · ?youtube=).
+		if (!($config?.features?.enable_webpage_attachment ?? true)) {
+			toast.error($i18n.t('You do not have permission to upload web content.'));
+			return;
+		}
 		if ($user?.role !== 'admin' && !($user?.permissions?.chat?.web_upload ?? true)) {
 			toast.error($i18n.t('You do not have permission to upload web content.'));
 			return;
@@ -3664,10 +3670,13 @@
 
 		const youtube = searchParams.get('youtube');
 		const loadUrl = searchParams.get('load-url');
-		const urls = [
-			...(youtube ? [`https://www.youtube.com/watch?v=${youtube}`] : []),
-			...(loadUrl ? [loadUrl] : [])
-		];
+		// 웹페이지 첨부 토글이 꺼져 있으면 주소창의 ?youtube= · ?load-url= 도 무시한다(확인 창도 띄우지 않는다)
+		const urls = ($config?.features?.enable_webpage_attachment ?? true)
+			? [
+					...(youtube ? [`https://www.youtube.com/watch?v=${youtube}`] : []),
+					...(loadUrl ? [loadUrl] : [])
+				]
+			: [];
 		const call = searchParams.get('call') === 'true' || searchParams.get('voice') === 'true';
 		pendingUrlActions = urls.length || call ? { urls, call } : null;
 
@@ -5861,7 +5870,7 @@
 				errorMessage = $i18n.t(`Uh-oh! There was an issue with the response.`);
 			}
 
-			toast.error(`${errorMessage}`);
+			toast.error(localizeFixedError(`${errorMessage}`));
 			responseMessage.error = {
 				content: error
 			};
@@ -5979,6 +5988,11 @@
 		return res;
 	};
 
+	// 서버는 외부 모델 서버의 오류 원문 대신 고정 문구를 돌려준다(영문). 토스트에는 번역해서 보여 준다.
+	const FIXED_ERROR_MESSAGE = 'An error occurred. Please contact the administrator.';
+	const localizeFixedError = (message) =>
+		message === FIXED_ERROR_MESSAGE ? $i18n.t(FIXED_ERROR_MESSAGE) : message;
+
 	const handleOpenAIError = (error, responseMessage) => {
 		const responseFailed = responseMessage.done && responseMessage.error;
 		const errorMessage = getErrorMessage(error, $i18n.t('Server connection failed'));
@@ -5990,7 +6004,7 @@
 			);
 		}
 		history.messages[responseMessage.id] = responseMessage;
-		if (!responseFailed) toast.error(errorMessage);
+		if (!responseFailed) toast.error(localizeFixedError(errorMessage));
 	};
 
 	const stopResponse = async (processQueue = true, messageId = history.currentId) => {

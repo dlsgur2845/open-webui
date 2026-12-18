@@ -1,0 +1,6 @@
+{"empList": [
+ {"email": "adm@example.com", "name": "관리자", "empNo": "1000001", "deptCode": "D100", "useYn": "Y"},
+ {"email": "Hong@Example.com", "name": "홍길동", "empNo": "1000002", "deptCode": "D110", "useYn": "Y"},
+ {"email": "gone@example.com", "name": "퇴사자", "empNo": "1000003", "deptCode": "D110", "useYn": "N"},
+ {"email": "noaccount@example.com", "name": "계정없음", "empNo": "1000004", "deptCode": "D110", "useYn": "Y"}
+]}

@@ -77,6 +77,10 @@ from open_webui.tools.knowledge_fs import kb_exec  # noqa: F401 — re-exported
 from open_webui.utils.access_control.files import has_access_to_note_files
 from open_webui.utils.access_control.folders import has_folder_write_access
 from open_webui.utils.access_control.notes import has_note_access
+
+# DISABLE_ADMIN 배포에서는 관리자 계정도 일반 사용자다. 도구가 실행 사용자를 DB 에서 다시 읽으면 낮춘 role 이
+# 원래대로 돌아오므로(__user__ 의 role 은 이미 낮춰져 있다), 다시 읽는 곳마다 restrict_admin 을 거친다.
+from open_webui.utils.auth import restrict_admin
 from open_webui.utils.chat_id import is_saved_chat_id, is_temporary_chat_id
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.memory import get_chat_search_condition
@@ -780,7 +784,7 @@ async def execute_code(
             from open_webui.models.users import Users
             from open_webui.utils.files import get_image_url_from_base64
 
-            user = await Users.get_user_by_id(__user__['id'])
+            user = restrict_admin(await Users.get_user_by_id(__user__['id']))
 
             # Extract and upload images from stdout
             if stdout and isinstance(stdout, str):
@@ -1384,7 +1388,7 @@ async def manage_note(
             folder_id = await _chat_folder_id(__metadata__, user_id) if folder else None
             # No grants of its own - only the owner and the folder's members can access
             form = NoteForm(title=title, data={'content': {'md': content}}, folder_id=folder_id, access_grants=[])
-            editor = await Users.get_user_by_id(user_id)
+            editor = restrict_admin(await Users.get_user_by_id(user_id))
             if not editor or not await has_access_to_note_files(None, get_content_files(form.data['content']), editor):
                 return JSONCodec.dumps({'error': 'Cannot attach files you cannot access'})
             new_note = await Notes.insert_new_note(user_id, form)
@@ -1603,7 +1607,7 @@ async def manage_note(
         if title:
             update_data['title'] = title
 
-        editor = await Users.get_user_by_id(__user__['id'])
+        editor = restrict_admin(await Users.get_user_by_id(__user__['id']))
         if not editor or not await has_access_to_note_files(
             note, get_content_files(update_data['data']['content']), editor
         ):
@@ -1746,7 +1750,7 @@ async def manage_canvas(
             write_canvas,
         )
 
-        user = await Users.get_user_by_id(__user__.get('id'))
+        user = restrict_admin(await Users.get_user_by_id(__user__.get('id')))
         if not user:
             return JSONCodec.dumps({'error': 'User not found'})
 
@@ -1961,7 +1965,7 @@ async def manage_artifact(
             update_artifact,
         )
 
-        user = await Users.get_user_by_id(__user__.get('id'))
+        user = restrict_admin(await Users.get_user_by_id(__user__.get('id')))
         if not user:
             return JSONCodec.dumps({'error': 'User not found'})
 
@@ -4843,7 +4847,7 @@ async def manage_automation(
         )
 
         user_id = __user__.get('id')
-        user = await Users.get_user_by_id(user_id)
+        user = restrict_admin(await Users.get_user_by_id(user_id))
         if not is_verified_user(user):
             return JSONCodec.dumps({'error': 'User not found'})
         metadata = __metadata__ or {}
@@ -5060,7 +5064,7 @@ async def list_automations(
         from open_webui.utils.automations import schedule_next_runs
 
         user_id = __user__.get('id')
-        user = await Users.get_user_by_id(user_id)
+        user = restrict_admin(await Users.get_user_by_id(user_id))
 
         result = await Automations.search_automations(
             user_id=user_id,
@@ -5113,7 +5117,7 @@ async def _task_context(user_id: str, chat_id: str | None, folder: str | None):
     """The user, the folders they can read, and the chat's folder and task, for the task tools."""
     from open_webui.utils.access_control.folders import accessible_folder_ids
 
-    user = await Users.get_user_by_id(user_id)
+    user = restrict_admin(await Users.get_user_by_id(user_id))
     group_ids = {group.id for group in await Groups.get_groups_by_member_id(user_id, include_inherited=True)}
     readable = accessible_folder_ids(user_id, group_ids, 'read')
     chat = await Chats.get_chat_by_id(chat_id) if is_saved_chat_id(chat_id) else None

@@ -43,7 +43,15 @@
 	};
 </script>
 
-<Modal bind:show size="md" dismissible={false} ariaLabel={$i18n.t('Agreement')}>
+<!-- 화면 전체를 덮는 설정 창(/settings, /admin 으로 바로 들어온 경우)보다 위에 떠야 한다. 다른 창은 z-9999 이고
+     나중에 붙은 쪽이 위로 오므로, 동의 창은 한 단계 높여 어떤 창에도 가려지지 않게 한다. -->
+<Modal
+	bind:show
+	size="md"
+	dismissible={false}
+	ariaLabel={$i18n.t('Agreement')}
+	containerClassName="p-3 z-99999!"
+>
 	<div class="flex max-h-[min(42rem,calc(100dvh-3rem))] flex-col">
 		<div class="flex shrink-0 items-center gap-2.5 px-5 pt-4 pb-3">
 			<div

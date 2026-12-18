@@ -6,7 +6,7 @@
 
 	import { tick, getContext, onMount, onDestroy } from 'svelte';
 
-	import { folders, user } from '$lib/stores';
+	import { config, folders, user } from '$lib/stores';
 	import { getFolders } from '$lib/apis/folders';
 	import { searchKnowledgeBases, searchKnowledgeFiles } from '$lib/apis/knowledge';
 	import { removeLastWordFromString, isValidHttpUrl, isYoutubeUrl, decodeString } from '$lib/utils';
@@ -31,7 +31,10 @@
 
 	export let filteredItems = [];
 	let webUploadEnabled: boolean = true;
-	$: webUploadEnabled = $user?.role === 'admin' || ($user?.permissions?.chat?.web_upload ?? true);
+	// 웹페이지 첨부 토글(enable_webpage_attachment)이 꺼져 있으면 주소를 쳐도 웹·유튜브 첨부 항목을 내지 않는다
+	$: webUploadEnabled =
+		($config?.features?.enable_webpage_attachment ?? true) &&
+		($user?.role === 'admin' || ($user?.permissions?.chat?.web_upload ?? true));
 	$: filteredItems = [
 		...(query.startsWith('http')
 			? isYoutubeUrl(query)

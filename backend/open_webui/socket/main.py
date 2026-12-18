@@ -58,7 +58,7 @@ from open_webui.utils.access_control import has_permission
 from open_webui.utils.access_control.canvases import has_canvas_access
 from open_webui.utils.access_control.files import has_access_to_note_files
 from open_webui.utils.access_control.notes import has_note_access
-from open_webui.utils.auth import get_verified_user_by_token
+from open_webui.utils.auth import get_verified_user_by_token, restrict_admin
 from open_webui.utils.chat_id import is_saved_chat_id, is_temporary_chat_id
 from open_webui.utils.json_codec import SOCKETIO_JSON, JSONCodec, dumps_bytes
 from open_webui.utils.misc import get_output_text
@@ -806,7 +806,9 @@ async def refresh_chat_access(chat_id=None):
                     continue
                 key = (cid, session['id'])
                 if key not in access:
-                    user = await Users.get_user_by_id(session['id'])
+                    # DISABLE_ADMIN 배포에서는 관리자 계정도 일반 사용자다. 소켓 세션의 role 은 이미 낮춰져 있지만
+                    # DB 에서 다시 읽으면 원래 role 이 오므로, 이 파일에서 사용자를 다시 읽는 곳은 모두 restrict_admin 을 거친다.
+                    user = restrict_admin(await Users.get_user_by_id(session['id']))
                     access[key] = bool(user and await Chats.has_chat_access(cid, user))
                 if not access[key]:
                     await sio.leave_room(sid, f'chat:{cid}')
@@ -971,7 +973,7 @@ async def join_artifact(sid, data):
     artifact_id = data.get('artifact_id')
     if not session or not isinstance(artifact_id, str):
         return False
-    user = await Users.get_user_by_id(session['id'])
+    user = restrict_admin(await Users.get_user_by_id(session['id']))
     artifact = await Artifacts.get_artifact_by_id(artifact_id)
     if (
         not user
@@ -1056,7 +1058,7 @@ async def chat_events(sid, data):
         room = f'chat:{chat_id}'
         if sid not in (get_room_sid_map(sio.manager, '/', room) or {}):
             return False
-        sender = await Users.get_user_by_id(user['id'])
+        sender = restrict_admin(await Users.get_user_by_id(user['id']))
         if not sender or not await Chats.has_chat_access(chat_id, sender, permission='write'):
             return False
         await sio.emit(
@@ -1094,7 +1096,7 @@ async def chat_events(sid, data):
             if event_type == 'leave':
                 await sio.leave_room(sid, f'chat:{chat_id}')
             else:
-                reader = await Users.get_user_by_id(user['id'])
+                reader = restrict_admin(await Users.get_user_by_id(user['id']))
                 if not reader or not await Chats.has_chat_access(chat_id, reader):
                     return False
                 await sio.enter_room(sid, f'chat:{chat_id}')
@@ -1363,7 +1365,7 @@ async def document_save_handler(document_id, data, user):
             return None
         if data['content'] == page['content']:
             return note
-        editor = await Users.get_user_by_id(user['id'])
+        editor = restrict_admin(await Users.get_user_by_id(user['id']))
         if not editor or not await has_access_to_note_files(note, get_content_files(data['content']), editor):
             raise ValueError('Cannot attach files you cannot access')
         saved = await Notes.update_note_by_id(
@@ -1483,7 +1485,7 @@ async def yjs_document_update(sid, data):
 
             snapshot = data.get('data')
             if isinstance(snapshot, dict) and 'content' in snapshot:
-                editor = await Users.get_user_by_id(user['id'])
+                editor = restrict_admin(await Users.get_user_by_id(user['id']))
                 if not editor or not await has_access_to_note_files(
                     note, get_content_files(snapshot['content']), editor
                 ):

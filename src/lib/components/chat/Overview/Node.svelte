@@ -18,6 +18,8 @@
 		getOutputText(nodeData?.message?.output) || nodeData?.message?.content || '';
 
 	$: messageContent = getMessageContent(data);
+	// 오류 원문(내부 URL·모델명·업스트림 상세)은 화면에 내지 않는다 — Messages/Error.svelte 와 같은 고정 문구
+	$: errorText = $i18n.t('An error occurred. Please contact the administrator.');
 	$: isCompacted =
 		data?.message?.contextSummary ||
 		data?.message?.output?.some(
@@ -33,7 +35,7 @@
 	class="px-4 py-3 shadow-md rounded-xl dark:bg-base-1000 bg-base-0 border border-base-100 dark:border-base-900 w-60 h-20 group"
 >
 	<Tooltip
-		content={data?.message?.error ? data.message.error.content : messageContent}
+		content={data?.message?.error ? errorText : messageContent}
 		class="w-full"
 		allowHTML={false}
 	>
@@ -52,7 +54,7 @@
 
 					{#if data?.message?.error}
 						<div class="text-red-500 {previewClass}">
-							{data.message.error.content}
+							{errorText}
 						</div>
 					{:else}
 						<div class="text-base-500 {previewClass}">
@@ -94,7 +96,7 @@
 
 					{#if data?.message?.error}
 						<div class="text-red-500 {previewClass}">
-							{data.message.error.content}
+							{errorText}
 						</div>
 					{:else}
 						<div class="text-base-500 {previewClass}">

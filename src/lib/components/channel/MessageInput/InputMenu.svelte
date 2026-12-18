@@ -57,17 +57,20 @@
 				<div class="line-clamp-1">{$i18n.t('Upload Files')}</div>
 			</button>
 
-			<button
-				class="select-none flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40"
-				type="button"
-				on:click={() => {
-					screenCaptureHandler();
-					show = false;
-				}}
-			>
-				<Camera className="size-3.5" />
-				<div class=" line-clamp-1">{$i18n.t('Capture')}</div>
-			</button>
+			<!-- 화면·카메라 캡처 토글(enable_image_capture)이 꺼져 있으면 채널 입력창에서도 캡처를 내지 않는다 -->
+			{#if $config?.features?.enable_image_capture ?? true}
+				<button
+					class="select-none flex h-[1.6875rem] w-full items-center gap-2 rounded-xl px-2 text-[0.8125rem] cursor-pointer hover:bg-base-50/40 dark:hover:bg-base-800/40"
+					type="button"
+					on:click={() => {
+						screenCaptureHandler();
+						show = false;
+					}}
+				>
+					<Camera className="size-3.5" />
+					<div class=" line-clamp-1">{$i18n.t('Capture')}</div>
+				</button>
+			{/if}
 		</DropdownMenu>
 	</div>
 </Dropdown>

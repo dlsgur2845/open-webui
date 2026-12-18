@@ -285,6 +285,14 @@ async def process_uploaded_file(
         except Exception as e:
             log.error(f'Error processing file: {file_item.id}')
             error = str(e.detail) if hasattr(e, 'detail') else str(e)
+            # 원문은 로그에만 남기고 파일 상태·화면에는 고정 문구를 쓴다 (routers/retrieval.py::index_file 과 같은 규칙)
+            if error not in (
+                ERROR_MESSAGES.EMPTY_CONTENT,
+                ERROR_MESSAGES.DUPLICATE_CONTENT,
+                ERROR_MESSAGES.FILE_PROCESSING_FAILED,
+            ):
+                log.error(f'File processing error detail: {file_item.id}: {error}')
+                error = ERROR_MESSAGES.FILE_PROCESSING_FAILED
             await Files.update_file_data_by_id(
                 file_item.id,
                 {
