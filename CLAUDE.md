@@ -4,12 +4,13 @@
 
 ## 저장소 / 브랜치
 
-- 이 저장소는 `dlsgur2845/open-webui` 포크. 배포 브랜치는 `X.Y.Z-fixN` 형식 (예: `0.14.0-fix1`)이며 업스트림 버전 + 커스텀 이식 커밋으로 구성된다. **이미 서버에 올린 버전을 고칠 때는 같은 태그로 다시 만들지 말고 `fixN.M`으로 올린다** (예: `0.14.0-fix1.1`) — 같은 태그를 `docker load`하면 서버의 기존 이미지를 덮어써 구분·롤백이 어렵다. 현행 브랜치는 `0.14.0-fix1`.
+- 이 저장소는 `dlsgur2845/open-webui` 포크. 배포 브랜치는 `X.Y.Z-fixN` 형식 (예: `0.14.1-fix1`)이며 업스트림 버전 + 커스텀 이식 커밋으로 구성된다. **이미 서버에 올린 버전을 고칠 때는 같은 태그로 다시 만들지 말고 `fixN.M`으로 올린다** (예: `0.14.1-fix1.1`) — 같은 태그를 `docker load`하면 서버의 기존 이미지를 덮어써 구분·롤백이 어렵다. 현행 브랜치는 `0.14.1-fix1`.
 - **브랜치 체크아웃/생성 전에 반드시 `git fetch`로 리모트에 같은 이름의 브랜치가 있는지 먼저 확인할 것.** "checkout to X"는 대부분 이미 존재하는 리모트 브랜치로 전환하라는 의미다. (같은 이름으로 새 로컬 브랜치를 만들면 기존 커스텀 커밋이 빠진 채 작업하게 됨)
-- `package.json`의 `version`은 브랜치명과 동일하게 (예: `0.14.0-fix1`).
-- 커스텀 기능 내역·차기 버전 업그레이드 절차는 **`CUSTOMIZATIONS_0.14.0-fix1.md`**(현행 기준 문서)를 따를 것. 폐쇄망 운영 서버 적용 절차(사전 조사·전환·확인·롤백)는 **`UPGRADE_GUIDE_to_0.14.0.md`**. `CUSTOMIZATIONS_0.13.5-fix1.md`·`UPGRADE_GUIDE_to_0.13.5.md`·`CUSTOMIZATIONS_0.10.2-fix1.md`·`CUSTOMIZATIONS_0.6.43-fix2.1.md`·`MIGRATION_RUNBOOK_to_0.10.2.md`는 역사적 기록(대체됨).
-- **alembic: 이미 배포된 커스텀 리비전의 `down_revision`을 바꾸지 말 것.** 운영 DB가 그 리비전으로 stamp돼 있어, 부모를 새 업스트림 head로 옮기면 신규 업스트림 마이그레이션이 전부 건너뛰어진다. 업스트림 버전을 올릴 때는 `(기존 커스텀 head, 새 업스트림 head)`를 부모로 하는 **merge 리비전을 추가**한다. (`CUSTOMIZATIONS_0.14.0-fix1.md` §1.4)
-- **SSO 암호화(`utils/sso_client.py`의 `encrypt` / `decrypt` / `make_inst_code`)는 상대 시스템의 참조 구현을 그대로 옮긴 것이다. 표준 암호로 바꾸거나 식을 정리하지 말 것.** 고칠 일이 생기면 `backend/open_webui/test/test_sso_client.py`(참조 구현 사본과의 차등 테스트)부터 돌린다. (`CUSTOMIZATIONS_0.14.0-fix1.md` §2.8)
+- `package.json`의 `version`은 브랜치명과 동일하게 (예: `0.14.1-fix1`).
+- 커스텀 기능 내역·차기 버전 업그레이드 절차는 **`CUSTOMIZATIONS_0.14.1-fix1.md`**(현행 기준 문서)를 따를 것. 폐쇄망 운영 서버 적용 절차(사전 조사·전환·확인·롤백)는 **`UPGRADE_GUIDE_to_0.14.1.md`**. `CUSTOMIZATIONS_0.14.0-fix1.md`·`UPGRADE_GUIDE_to_0.14.0.md`·`CUSTOMIZATIONS_0.13.5-fix1.md`·`UPGRADE_GUIDE_to_0.13.5.md`·`CUSTOMIZATIONS_0.10.2-fix1.md`·`CUSTOMIZATIONS_0.6.43-fix2.1.md`·`MIGRATION_RUNBOOK_to_0.10.2.md`는 역사적 기록(대체됨).
+- **alembic: 이미 배포된 커스텀 리비전의 `down_revision`을 바꾸지 말 것.** 운영 DB가 그 리비전으로 stamp돼 있어, 부모를 새 업스트림 head로 옮기면 신규 업스트림 마이그레이션이 전부 건너뛰어진다. 업스트림 버전을 올릴 때는 `(기존 커스텀 head, 새 업스트림 head)`를 부모로 하는 **merge 리비전을 추가**한다. (`CUSTOMIZATIONS_0.14.1-fix1.md` §1.4)
+- **SSO 암호화(`utils/sso_client.py`의 `encrypt` / `decrypt` / `make_inst_code`)는 상대 시스템의 참조 구현을 그대로 옮긴 것이다. 표준 암호로 바꾸거나 식을 정리하지 말 것.** 고칠 일이 생기면 `backend/open_webui/test/test_sso_client.py`(참조 구현 사본과의 차등 테스트)부터 돌린다. (`CUSTOMIZATIONS_0.14.1-fix1.md` §2.8)
+- **업스트림 버전을 올릴 때는 새 마이그레이션이 열·테이블을 지우는지 먼저 볼 것.** 지워지는 것을 커스텀 코드가 읽고 있으면 기동은 되고 그 기능만 실행 중에 죽는다(0.14.1의 `auth.active` 삭제 → SSO·비밀번호 재설정). (`CUSTOMIZATIONS_0.14.1-fix1.md` "차기 버전 업그레이드 절차" 6)
 - **업스트림 라이선스 표시를 건드리지 말 것.** 0.13.x부터 `LICENSE covers this Open WebUI ... identifier` 주석이 붙은 문자열·UI(예: `'Open WebUI: Server Connection Error'`)는 번역·치환·삭제하지 않는다.
 - 코드에 추가하는 주석은 한글로 작성.
 - **이 저장소는 GitHub public이다. 사내 시스템 이름·API 주소·헤더 이름/값·기관 코드 같은 내부 식별자를 코드·주석·문서·compose·커밋 메시지 어디에도 넣지 말 것.** 연동 기능은 중립적인 이름(예: `HR_SYNC_*`)으로 만들고, 실제 값은 **배포 서버의 compose 환경변수로만** 주입한다. 저장소에는 빈 기본값과 설명만 남긴다.
@@ -42,7 +43,9 @@
   ```
   `Config.get_many()`는 캐시 없이 매 요청 DB를 조회하므로 재기동 없이 즉시 반영된다.
 - 반대로 **`HR_SYNC_*`, `PASSWORD_RESET_*`, `MAIL_API_*`, `SMTP_*`, `SSO_*`는 env 전용**이다(DB `config`를 거치지 않는다). 메일 서버 주소 같은 사내 값을 배포 compose에만 두기 위한 선택이며, compose를 고치고 재기동하면 바로 반영된다.
+- **사용자를 DB에서 다시 읽는 코드는 `restrict_admin(...)`으로 감쌀 것.** 요청에 실려 온 사용자는 role 이 이미 낮춰져 있지만 `Users.get_user_by_id(...)`로 다시 읽으면 DB의 role(admin)이 돌아온다. `socket/main.py`와 `tools/builtin.py`의 해당 지점은 전부 감싸져 있어야 한다(0.14.1의 새 내장 도구·소켓 핸들러에서 실제로 빠져 있었다).
 - **`DISABLE_ADMIN=true`는 "이 서버에서는 누구도 관리자가 아니다"라는 뜻이다.** 사용자용 웹과 관리자용 웹을 같은 DB로 따로 띄우는 운영 방식이며, 사용자용 웹에서는 관리자 계정도 인증 단계에서 일반 사용자로 낮춘다(`utils/auth.py::restrict_admin`). 화면에서 관리 버튼을 하나씩 숨기는 식으로 고치지 말 것 — role 검사가 수백 곳이다.
+- **기능 토글은 입구가 여러 곳이다.** 웹페이지 첨부는 입력 메뉴·`#`/`@` 명령·주소창 파라미터, 화면 캡처는 채팅 입력 메뉴·채널 입력창·통화 화면의 카메라에 걸려 있다. 업스트림이 입구를 더하면 같은 토글에 묶을 것. (`CUSTOMIZATIONS_0.14.1-fix1.md` §3.2)
 - 커스텀 기능 토글 3종(`ui.enable_image_capture` / `ui.enable_webpage_attachment` / `ui.enable_user_personal_info`)은 **쓰기 API가 없다** (`routers/` 전체에 쓰기 경로 0건, `main.py`의 읽기 전용 노출뿐). 관리자 UI로 되돌아갈 일이 없으므로 위 UPDATE는 사실상 영구 설정이다.
 
 ## 서버 환경 (배포 대상)
@@ -53,12 +56,16 @@
 
 ## 테스트
 
+- **검증 스크립트는 `scripts/verify/`에 있다.** `scripts/verify/run.sh all <새 이미지> <직전 fix 이미지>`가 업그레이드·API·동시 요청·오류 은닉·SSO·비밀번호 재설정·화면 검사를 한 번에 돌린다(`README.md` 참조). 커스텀을 고치거나 업스트림 버전을 올리면 돌릴 것. 실패가 나오면 직전 이미지에 같은 단계를 돌려 스크립트 문제인지부터 가린다.
+- **외부에서 온 오류 문자열은 화면·DB로 내보내지 말 것.** 모델 서버 오류(HTTP 오류와 응답 도중 오류 모두), 파일 처리 실패의 원문은 로그에만 남기고 고정 문구를 쓴다. 새 경로를 만들거나 업스트림이 경로를 더하면 같은 규칙을 적용한다. (`CUSTOMIZATIONS_0.14.1-fix1.md` §2.1, §2.2)
+- 채팅에 `Model not found`가 뜬다는 문의는 **모델 권한보다 DB 오류부터** 본다. 업스트림의 모델 조회가 DB 오류를 "없음"으로 바꿔 돌려주기 때문에, DB 연결 부족·끊김이 이 문구로 나타난다(0.14.0 운영에서 이 문구가 보고됐고, 같은 이미지에 동시 채팅 40건을 보내자 DB 연결 풀 초과와 함께 같은 로그 줄이 재현됐다. 같은 시각 로그의 `QueuePool limit`으로 구분). 업스트림 버전을 올리면 일반 사용자 계정으로 동시 채팅 40건·100건 시험을 돌릴 것. (`CUSTOMIZATIONS_0.14.1-fix1.md` §5, §6)
+
 - 토큰/세션 관련 프론트엔드 수정은 **API 테스트만으로 부족**하다. 반드시 브라우저 시계를 어긋나게 한 시나리오까지 검증할 것:
   - Playwright에서 `Date`를 +180초 시프트(=서버가 3분 느린 상황)한 브라우저로 로그인 → 세션이 유지되는지
   - 유휴 상태로 실제 만료 시점까지 대기 → 서버 시간 기준으로 정상 로그아웃되는지
   - 테스트 컨테이너는 `-e JWT_EXPIRES_IN=3m`으로 실전과 동일한 짧은 만료로 띄운다
 - 앱 레이아웃(`src/routes/(app)/+layout.svelte`)에 1초 주기 만료 타이머와 clockSkew 보정, 활동 기반 자동 갱신(mousemove 제외: keydown/click/touchstart/scroll만) 로직이 있다.
-- 로그아웃 타이머 표시는 **맨 위에 실제로 보이는지**로 검사한다(`elementFromPoint`). 0.14.x는 설정 창(관리 설정 포함)이 화면 전체를 덮고 모바일에서는 탭 서랍이 상단 바를 덮으므로, DOM에 타이머가 있어도 가려질 수 있다. 화면 구조를 바꾸거나 업스트림 버전을 올리면 큰 화면·모바일 × 채팅·워크스페이스·설정 창에서 하나씩 보이는지 확인할 것. (`CUSTOMIZATIONS_0.14.0-fix1.md` §1.6)
+- 로그아웃 타이머 표시는 **맨 위에 실제로 보이는지**로 검사한다(`elementFromPoint`). 0.14.x는 설정 창(관리 설정 포함)이 화면 전체를 덮고 모바일에서는 탭 서랍이 상단 바를 덮으므로, DOM에 타이머가 있어도 가려질 수 있다. 화면 구조를 바꾸거나 업스트림 버전을 올리면 큰 화면·모바일 × 채팅·워크스페이스·설정 창에서 하나씩 보이는지 확인할 것. (`CUSTOMIZATIONS_0.14.1-fix1.md` §1.6)
 
 ## 공용 PC 주의사항
 
