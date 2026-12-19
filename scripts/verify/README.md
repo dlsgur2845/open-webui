@@ -11,7 +11,7 @@
 - 저장소에서 `npm ci`를 한 번 돌린 상태(`api_test.py`가 저장소의 `socket.io-client`를 쓴다)
 - 화면 검사를 하려면 Playwright: 저장소 밖 아무 폴더에서 `npm i playwright && npx playwright install chromium` 후 그 폴더의 `node_modules` 경로를 `PLAYWRIGHT_NODE_PATH`로 준다
 - 검사할 이미지(새 버전)와, 업그레이드·대조 검사에 쓸 **직전 fix 버전 이미지**. 로컬(Apple Silicon)에서는 같은 아키텍처 이미지가 빠르다. `linux/amd64` 이미지는 에뮬레이션으로 돌아가 기동이 느릴 뿐 결과는 같다
-- 쓰는 포트: 3993, 3994, 3999, 8201~8208, 18082(가짜 모델 서버), 18090(가짜 메일 API), 18095(가짜 SSO)
+- 쓰는 포트: 3993, 3994, 3999, 8201~8208, 8211, 8212, 8215(로컬 부하 테스트), 18082(가짜 모델 서버), 18090(가짜 메일 API), 18095(가짜 SSO)
 
 ## 실행
 
@@ -44,7 +44,62 @@ scripts/verify/run.sh load ax/open-webui:<새 버전> ax/open-webui:<직전 fix 
 
 - 각 스크립트는 `PASS`/`FAIL` 줄과 마지막 `RESULT pass=N fail=M`을 찍는다. 요약의 각 줄이 `ok`이고 마지막에 **`전체: 통과`**(종료 코드 0)가 나와야 한다. 결과 줄이 없는 단계(스크립트가 실행되지 못한 경우)와 건너뛴 화면 검사도 실패로 센다.
 - **실패가 나오면 직전 버전 이미지에 같은 단계를 돌려 본다**(`run.sh <단계> <직전 이미지>`). 거기서도 똑같이 실패하면 제품이 아니라 스크립트나 준비 과정의 문제다. 0.14.1 이식 때 이렇게 가려낸 실패가 여럿 있었다.
-- `load`는 새 버전의 응답이 전부 `status=200`이고 서버 로그의 `QueuePool limit`·`Model not found` 줄 수가 0인지로 판정한다. 직전 버전 대조는 판정하지 않고 분포만 찍는다(0.14.0-fix1 은 30초 대기와 오류가 섞여 나온다). 응답 시간의 최댓값도 같이 볼 것.
+- `load`는 새 버전의 응답이 전부 `status=200`이고 서버 로그의 `QueuePool limit`·`Model not found` 줄 수가 0인지로 판정한다. 직전 버전 대조는 판정하지 않고 분포만 찍는다(0.14.0-fix1 은 30초 대기와 오류가 섞여 나온다). 응답 시간의 최댓값도 같이 볼 것. 단, 이 단계는 가짜 모델 서버를 PC 에 띄우고 `host.docker.internal`로 부르는데, Docker Desktop(Mac)에서는 이 구간에서 동시 100건 가운데 몇 건이 35~70초 늦게 닿는 일이 있다(응답은 200, 서버 로그에 오류 없음). 그런 값이 보이면 제품 문제로 읽기 전에 가짜 모델 서버를 Docker 네트워크 안에 두는 `load_test_local.sh`로 다시 본다.
+
+## 부하 테스트
+
+`run.sh`와 따로 도는 스크립트 두 개다.
+
+| 스크립트 | 어디에 부하를 거나 | 필요한 것 | 데이터 |
+|---|---|---|---|
+| `load_test_local.sh` | 개발 PC에 **새로 띄운 시험용 서버**(PostgreSQL + 가짜 모델 서버 + 웹) | Docker, python3 + `requests` | 시험용 DB에 계정·모델을 만들고, 끝나면 컨테이너째 지운다. 운영에는 닿지 않는다 |
+| `../load_test.py` | **이미 돌고 있는 서버**(운영 포함) | python3만(표준 라이브러리). 웹 컨테이너 안에서도 돈다 | 아무것도 만들거나 지우지 않는다 |
+
+### 로컬: `load_test_local.sh`
+
+운영에서 보고된 `Error processing chat metadata: Model not found`를 같은 이미지로 재현하고, 원인이 모델이 아니라 **DB 연결 풀**임을 설정만 바꿔 가며 보인다. Docker가 필요한 까닭은 시험용 서버를 띄웠다 지우기 때문이다.
+
+```bash
+scripts/verify/load_test_local.sh                        # 기본: ax/open-webui:0.14.0-fix1 과 ax/open-webui:0.14.1-fix1
+scripts/verify/load_test_local.sh <문제가 난 이미지> <고친 이미지>
+CASES="shrink" scripts/verify/load_test_local.sh         # 가장 빠른 경우만(2~3분)
+LEVELS="20,40,80" scripts/verify/load_test_local.sh      # 동시 건수 바꾸기
+```
+
+일반 사용자 40명과 모두에게 열린 모델 하나를 만들고(모델과 권한은 끝까지 그대로다), 동시 건수를 올려 가며 채팅을 한꺼번에 보낸다. 전체는 15분쯤 걸린다.
+
+| 경우 | 설정 | 기대 |
+|---|---|---|
+| `base` | 문제가 난 이미지, DB 풀 기본값(5+10, 대기 30초) | 재현된다 |
+| `shrink` | 같은 이미지, `DATABASE_POOL_SIZE=2`·`DATABASE_POOL_TIMEOUT=5` | 혼자는 정상, **동시 2건부터** 재현된다 — 문턱이 풀 크기를 따라 움직인다 |
+| `share` | 같은 이미지, `DATABASE_ENABLE_SESSION_SHARING=true` | 나오지 않는다 |
+| `pool` | 같은 이미지, `DATABASE_POOL_SIZE=30`·`DATABASE_POOL_MAX_OVERFLOW=30` | 나오지 않는다(문턱이 올라갈 뿐이다 — 60건에서 DB 연결이 상한 60개까지 찬다) |
+| `new` | 고친 이미지, DB 풀 기본값 | 나오지 않는다 |
+| `tool-old` | `../load_test.py`를 문제가 난 이미지의 컨테이너 안에서 돌린다 | 실패를 잡아내고(종료 코드 1), 돌리기 전후 **모든 테이블의 행 수가 같다** |
+| `tool-new` | 같은 것을 고친 이미지에서 | 전부 정상(종료 코드 0), 행 수가 같다 |
+
+단계마다 응답 분포, 응답 시간, 시험 중 DB 연결 수의 최댓값(그중 트랜잭션을 연 채 멈춰 있던 수), 늘어난 서버 로그 줄 수를 찍는다. 읽는 법:
+
+- **`Model not found`는 DB 연결 부족이 드러나는 여러 모습 가운데 하나다.** 같은 상황에서 `QueuePool limit …`가 그대로 담긴 400, 500도 섞여 나온다. 어느 것이 나오는지는 요청이 어느 지점에서 연결을 기다렸느냐에 달렸고, 실행할 때마다 문턱과 비율이 달라진다(0.14.0-fix1 기본값: 20건까지는 늘 정상이었고, 30~40건에서 실패가 시작됐다).
+- 실패가 나는 단계에서는 **성공한 요청까지 풀 대기 시간(30초)만큼 늦게 끝난다.** `Model not found`는 그 두 배(60초) 뒤에 나온다 — 모델 조회가 두 번이고 각각 대기 시간을 다 쓴다(`shrink`는 대기 5초라 정확히 10초).
+- 실패하는 단계에서는 DB 연결이 풀 상한(15)에 닿고 **전부 트랜잭션을 연 채 대기**한다. 연결 하나를 쥔 요청들이 서로 두 번째 연결을 기다리는 상태다.
+- `Model not found`가 나도 `QueuePool limit` 로그는 한 줄도 안 남을 수 있다(`shrink`의 동시 2건). 모델 조회가 DB 오류를 로그 없이 삼키기 때문이다.
+- **실패하는 것은 채팅뿐이다.** 모델 목록·세션 확인·대화 목록·화면 열기는 0.14.0-fix1에서도 동시 60건까지 정상이었다(`tool-old`).
+
+### 돌고 있는 서버: `../load_test.py`
+
+```bash
+docker cp scripts/load_test.py <웹 컨테이너>:/tmp/load_test.py
+docker exec -it -e LOADTEST_PASSWORD='<시험 계정 비밀번호>' <웹 컨테이너> \
+    python3 /tmp/load_test.py --base http://localhost:8080 --email <시험 계정> --model <모델 id>
+```
+
+스크립트는 이미지에 들어 있지 않으므로 파일을 복사해 넣는다(서버에 닿는 PC에서 `--base <서버 주소>`로 돌려도 된다). 옵션과 시나리오는 `python3 load_test.py --help`. 운영에서 쓸 때의 주의는 `UPGRADE_GUIDE_to_0.14.1.md` 9장.
+
+- 시나리오: `chat`(기본), `models`, `session`, `chats`, `open`(화면 열기). `--scenarios chat,open`처럼 고른다.
+- 동시 건수를 `5,10,20,30,40`으로 올려 가며 보내고, **실패가 나오면 서버가 다시 정상이 되는 것을 확인한 뒤 멈춘다**(`--keep-going`이면 끝까지).
+- 만들거나 지우는 것이 없다. 조회와, 대화로 저장되지 않는 채팅 요청(`chat_id` 없이 보내는 `/api/chat/completions`)만 보낸다. 바뀌는 것은 시험 계정의 로그인 세션뿐이다.
+- `chat`은 실제 모델 서버를 부른다(질문 `hi`, `max_tokens` 8).
 
 ## 버전을 올릴 때 손볼 곳
 

@@ -34,6 +34,7 @@
   - 크기 1,620,335,629바이트. 0.14.0-fix1보다 크다(업스트림이 기동 시간을 줄이려고 파이썬 바이트코드를 미리 넣는다).
   - 분할 압축본으로 반입한 경우: `ax-open-webui-0.14.1-fix1.zipx`(720,336,113바이트)와 `ax-open-webui-0.14.1-fix1.zx01`(899,999,744바이트). 분할 zip 이고 압축은 하지 않았다(저장만). 두 파일을 같은 폴더에 두고 분할 zip 을 지원하는 프로그램으로 풀거나, 확장자를 `.zip` / `.z01` 로 되돌린 뒤 `zip -s 0 ax-open-webui-0.14.1-fix1.zip --out joined.zip && unzip joined.zip` 으로 푼다. 풀어서 나온 `ax-open-webui-0.14.1-fix1-linux-amd64` 의 sha256 이 위 값과 같아야 한다.
 - 운영 스크립트 3종: `scripts/cleanup_chats.sh`, `chat_audit_report.sh`, `daily_active_users.sh` (0.14.0-fix1과 내용이 같다. 이미 쓰고 있으면 교체하지 않아도 된다)
+- (부하 테스트를 할 때만) `scripts/load_test.py` — 이미지에 들어 있지 않다. 파일 하나이고 파이썬 표준 라이브러리만 쓴다 → 9장
 - 이 문서
 
 ---
@@ -213,7 +214,7 @@ SELECT count(*) FROM resource_pin WHERE resource_type = 'note';   -- 1장 ③의
 - [ ] (SSO를 켰다면) 포털에서 들어오면 메인 화면에 로그인된 채 도착한다. 로그에 `SSO login succeeded … ip_source=xff`이고 `ip=`가 내 PC 주소다
 - [ ] (비밀번호 재설정을 켰다면) 로그인 화면의 "아이디·비밀번호를 잊으셨나요?" → 내 사원번호 입력 → 메일로 임시 비밀번호 수신 → 6자리 입력 → 화면에 내 아이디 표시 → 새 비밀번호로 변경 → 로그인
 - [ ] (API 키를 쓰는 연동이 있다면) 기존 키로 호출이 된다
-- [ ] **사용자가 몰리는 시간대에** 채팅에 `Model not found`가 뜨지 않고, 로그에 `QueuePool limit`이 없다 → 8장
+- [ ] **사용자가 몰리는 시간대에** 채팅에 `Model not found`가 뜨지 않고, 로그에 `QueuePool limit`·`Error processing chat metadata`가 없다 → 8장
 
 **기능 — 관리자용 웹**
 - [ ] 관리자 계정으로 로그인하면 설정에 관리 항목(사용자, 연결, 모델 등)이 보인다
@@ -295,7 +296,7 @@ SELECT count(*) FROM resource_pin WHERE resource_type = 'note';   -- 1장 ③의
 
 | 찾을 것 | 검색어 |
 |---|---|
-| **채팅에 `Model not found`** | `Error processing chat metadata: Model not found`. 같은 시각 앞뒤를 본다 — `QueuePool limit … connection timed out`이나 다른 DB 오류가 있으면 **DB 문제**(연결 부족·접속 끊김)이고, `Model access denied … reason=model_read_denied`면 그 사용자에게 모델 읽기 권한이 없는 것, `reason=model_unregistered`만 있고 DB 오류가 없으면 관리자 설정에 등록되지 않은 모델을 일반 사용자가 고른 것이다 |
+| **채팅에 `Model not found`** | `Error processing chat metadata: Model not found`. 같은 시각 앞뒤를 본다 — `QueuePool limit … connection timed out`이나 다른 DB 오류가 있으면 **DB 문제**(연결 부족·접속 끊김)이다. `Model access denied … reason=model_read_denied`면 그 사용자에게 모델 읽기 권한이 없는 것이다. `reason=model_unregistered`만 있을 때는 둘 중 하나다 — **DB 연결 부족**(모델 조회가 DB 오류를 삼키므로 `QueuePool limit`이 한 줄도 안 남을 수 있다. 요청이 `DATABASE_POOL_TIMEOUT`의 두 배, 기본값이면 60초쯤 멈췄다가 실패하고, 같은 사용자가 같은 모델로 다른 때에는 잘 된다)이거나, 관리자 설정에 등록되지 않은 모델을 일반 사용자가 고른 것(바로 실패하고 매번 실패한다). 부하를 걸어 확인하는 법은 9장 |
 | DB 연결 부족 | `QueuePool limit`, `Authentication is temporarily unavailable` |
 | 모델 서버가 돌려준 오류 원문 | `Upstream`, `OpenAI Error`, `Ollama Error`, `Anthropic Messages Error`, `Anthropic count_tokens Error`, `Provider returned HTTP` |
 | 응답 도중 발생한 오류 | `Provider returned error` — `(streaming)` / `(non-streaming)` / `(streaming, raw line)`. 화면에는 고정 문구만 나가고 원문은 이 줄에만 남는다 |
@@ -315,3 +316,56 @@ docker logs --since 1h <컨테이너> 2>&1 | grep -E "Upstream|OpenAI Error|Olla
 - `Error processing chat payload: An error occurred. Please contact the administrator.` 줄은 **원문이 아니다.** 사용자에게 나간 고정 문구가 다시 찍힌 것이므로 같은 시각의 바로 위 줄들을 본다.
 - DB의 대화 기록에도 고정 문구가 저장된다. 원인 추적은 대화 시각으로 서버 로그를 맞춰 본다.
 - 음성 합성(TTS) 오류는 상태 코드와 주소만 남고 모델 서버의 오류 본문은 로그에 남지 않는다.
+
+## 9. 부하 테스트 (선택)
+
+동시 접속이 몰릴 때 채팅이 멈추거나 `Model not found`가 나는지를 돌고 있는 서버에서 직접 확인하는 방법이다. 전환 전(0.14.0-fix1)에 문제를 확인하거나, 전환 후 고쳐졌는지 확인할 때 쓴다.
+
+**데이터는 바뀌지 않는다.** 스크립트는 조회와, 대화로 저장되지 않는 채팅 요청만 보낸다. 계정·대화·파일·설정을 만들거나 고치거나 지우지 않는다(시험용 서버에서 돌리기 전후로 모든 테이블의 행 수가 같은 것을 확인했다). 바뀌는 것은 시험 계정의 로그인 세션 하나다.
+
+**다만 실제 사용자에게 영향이 간다.** 실패가 나는 단계에서는 그 서버를 쓰는 다른 사용자도 30~60초 멈추거나 오류를 본다(0.14.0-fix1에서 시험했을 때 성공한 요청까지 30초씩 늦어졌다). 그래서 다음을 지킨다.
+
+- **사용자가 적은 시간에** 돌린다.
+- **시험 전용 일반 사용자 계정**을 쓴다. 로그인하면 그 계정의 다른 브라우저 세션이 끊긴다(단일 세션). 관리자 계정은 모델 권한 검사를 건너뛰므로 쓰지 않는다.
+- **사용자용 웹**에 건다.
+- 기본값 그대로 쓴다 — 동시 5, 10, 20, 30, 40건으로 올라가다 **실패가 처음 나오면 서버가 회복된 것을 확인하고 멈춘다.** `--keep-going`은 운영에서 쓰지 않는다.
+- `chat`은 실제 모델 서버를 부른다. 단계마다 동시 건수만큼 짧은 질문(`hi`, 응답 8토큰 제한)이 간다.
+
+```bash
+# 1) 파일을 웹 컨테이너에 넣는다(이미지에는 없다). 컨테이너를 다시 만들면 사라진다
+docker cp load_test.py <사용자용 웹 컨테이너>:/tmp/load_test.py
+
+# 2) 다른 터미널에서 서버 로그를 켜 둔다
+docker logs -f --since 1m <사용자용 웹 컨테이너> 2>&1 | grep -E "Model not found|Model access denied|QueuePool limit"
+
+# 3) 돌린다. 비밀번호는 명령줄 인자가 아니라 환경변수로 준다(-it 를 붙이면 시작 전에 yes 를 물어본다)
+docker exec -it -e LOADTEST_PASSWORD='<시험 계정 비밀번호>' <사용자용 웹 컨테이너> \
+    python3 /tmp/load_test.py --base http://localhost:8080 --email <시험 계정 이메일> --model <모델 id>
+```
+
+`<모델 id>`는 그 계정의 모델 선택 창에 보이는 모델의 id다(관리자 설정 > 모델에서 확인). 서버에 닿는 PC에 python3가 있으면 거기서 `--base <서버 주소>`로 돌려도 된다(프록시까지 거치므로 실제 접속에 더 가깝다. 사설 인증서면 `--insecure`).
+
+| 시나리오(`--scenarios`) | 보내는 요청 |
+|---|---|
+| `chat` (기본) | 채팅 한 건. `Model not found`가 나던 경로 |
+| `models` | 모델 목록 |
+| `session` | 세션 확인 |
+| `chats` | 대화 목록 |
+| `open` | 화면 열기 — 설정·세션·모델 목록·대화 목록을 차례로. 출근 시간에 한꺼번에 접속하는 상황 |
+
+시험용 서버에서는 **채팅만 실패했다.** 0.14.0-fix1에서 나머지 넷은 동시 60건까지 정상이었으므로, 운영에서는 `chat`만 돌려도 된다. 여유가 있으면 `--scenarios chat,open`.
+
+**결과 읽는 법**
+
+```
+[chat] 동시  40건 | 정상  32 | 실패   8 | 응답 0.6 / 30.8 / 30.8초 (최소/중간/최대)
+        DB 연결 부족(본문에 표시) 6건  예: {"detail":"QueuePool limit of size 5 overflow 10 reached, ...
+        Model not found 2건  예: {"detail":"Model not found"}
+```
+
+- 실패가 없고 응답이 몇 초 안이면 그 동시 건수는 견디는 것이다. 마지막 줄이 `전체: 전부 정상`(종료 코드 0).
+- **응답 시간이 30초 근처로 뛰면** DB 연결을 기다린 것이다(`DATABASE_POOL_TIMEOUT` 기본 30초). `Model not found`는 60초 근처에서 나온다.
+- 준비 단계(혼자 보낸 요청)에서 바로 `Model not found`가 나오면 부하 문제가 아니라 그 계정이 그 모델을 쓸 수 없는 것이다.
+- 시험용 서버에서의 결과: 0.14.0-fix1 기본 설정은 20건까지 정상, 30~40건에서 실패가 시작됐다(실행마다 다르다). 0.14.0-fix1에 `DATABASE_ENABLE_SESSION_SHARING=true`를 넣은 것과 0.14.1-fix1 기본 설정은 60건까지 전부 정상이었다. 운영은 모델 서버 응답 시간, 워커 수, 실제 사용자의 요청이 더해지므로 숫자가 다를 수 있다.
+- 동시 건수는 "같은 순간에 보낸 요청 수"다. 접속자 수가 아니다 — 접속자 수백 명이어도 같은 1초 안에 채팅을 보내는 사람은 그보다 훨씬 적다.
+
