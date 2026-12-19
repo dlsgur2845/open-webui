@@ -358,15 +358,29 @@ docker exec -it -e LOADTEST_PASSWORD='<시험 계정 비밀번호>' <사용자�
 **결과 읽는 법**
 
 ```
-[chat] 동시  40건 | 정상  32 | 실패   8 | 응답 0.6 / 30.8 / 30.8초 (최소/중간/최대)
-        DB 연결 부족(본문에 표시) 6건  예: {"detail":"QueuePool limit of size 5 overflow 10 reached, ...
-        Model not found 2건  예: {"detail":"Model not found"}
+ready [chat] single request -> ok (0.0s)
+[chat] concurrent  30 | ok  30 | failed   0 | time 0.6 / 0.8 / 0.9s (min/median/max)
+[chat] concurrent  40 | ok  32 | failed   8 | time 0.6 / 30.8 / 30.8s (min/median/max)
+        DB pool exhausted (shown in body) x6  e.g. {"detail":"QueuePool limit of size 5 overflow 10 reached, ...
+        Model not found x2  e.g. {"detail":"Model not found"}
+        single request back to normal after 0s
+        stopping here because of the failures (use --keep-going to continue)
+
+===== SUMMARY =====
+chat     first failure at concurrent 40 - DB pool exhausted (shown in body) x6, Model not found x2 (max 30.8s)
+RESULT: FAILURES
 ```
 
-- 실패가 없고 응답이 몇 초 안이면 그 동시 건수는 견디는 것이다. 마지막 줄이 `전체: 전부 정상`(종료 코드 0).
-- 실패가 나오면 스크립트가 혼자 보낸 요청이 다시 되는지 확인한다. 시험용 서버에서는 동시 100건을 두 번 보낸 뒤에도 바로 회복됐다. `!! … 정상으로 돌아오지 않았다`(종료 코드 3)가 나오면 서버 상태를 직접 확인하고, 풀리지 않으면 웹 컨테이너를 재기동한다.
+- 스크립트의 설명과 출력은 영어다(아래 "파일이 깨질 때" 참조). `concurrent 40`은 동시 40건, `ok`/`failed`는 성공/실패 건수, `time`은 응답 시간의 최소/중간/최대(초)다.
+- 실패가 없고 응답이 몇 초 안이면 그 동시 건수는 견디는 것이다. 마지막 줄이 `RESULT: ALL OK`(종료 코드 0). 실패가 있으면 `RESULT: FAILURES`(종료 코드 1).
+- 실패가 나오면 스크립트가 혼자 보낸 요청이 다시 되는지 확인한다. 시험용 서버에서는 동시 100건을 두 번 보낸 뒤에도 바로 회복됐다. `RESULT: SERVER DID NOT RECOVER`(종료 코드 3)가 나오면 서버 상태를 직접 확인하고, 풀리지 않으면 웹 컨테이너를 재기동한다.
 - **응답 시간이 30초 근처로 뛰면** DB 연결을 기다린 것이다(`DATABASE_POOL_TIMEOUT` 기본 30초). `Model not found`는 60초 근처에서 나온다.
-- 준비 단계(혼자 보낸 요청)에서 바로 `Model not found`가 나오면 부하 문제가 아니라 그 계정이 그 모델을 쓸 수 없는 것이다.
+- 준비 단계(`ready … single request`)에서 바로 `Model not found`가 나오면 부하 문제가 아니라 그 계정이 그 모델을 쓸 수 없는 것이다.
 - 시험용 서버에서의 결과: 0.14.0-fix1 기본 설정은 20건까지 정상, 30~40건에서 실패가 시작됐다(실행마다 다르다). 0.14.0-fix1에 `DATABASE_ENABLE_SESSION_SHARING=true`를 넣은 것과 0.14.1-fix1 기본 설정은 60건까지 전부 정상이었다. 운영은 모델 서버 응답 시간, 워커 수, 실제 사용자의 요청이 더해지므로 숫자가 다를 수 있다.
 - 동시 건수는 "같은 순간에 보낸 요청 수"다. 접속자 수가 아니다 — 접속자 수백 명이어도 같은 1초 안에 채팅을 보내는 사람은 그보다 훨씬 적다.
 
+**파일이 깨질 때**
+
+- `load_test.py`는 일부러 ASCII(영문)로만 썼다. 폐쇄망으로 옮기는 경로가 글자 인코딩을 바꾸면(UTF-8 → CP949 등) 한글이 든 파이썬 파일은 `SyntaxError: (unicode error) 'utf-8' codec can't decode byte 0xb5 …`로 실행되지 않는다. 한글이 든 옛 파일에서 실제로 났던 오류이고, 지금 파일은 변환돼도 바이트가 같다.
+- 이 오류가 나면 옛 파일이다. 새 파일로 바꾸거나, 서버에서 `iconv -f cp949 -t utf-8 load_test.py > fixed.py`로 되돌린다.
+- 줄바꿈이 Windows 방식(CRLF)으로 바뀐 것은 문제없다.

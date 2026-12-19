@@ -140,12 +140,12 @@ load_one() { # load_one <이미지> <이름> <DB>
     -d '{"id":"ok-model","name":"ok-model","meta":{},"params":{},"base_model_id":null,"is_active":true,"access_grants":[{"principal_type":"user","principal_id":"*","permission":"read"}]}'
   add_user 8205 "$t" "Load" load@example.com
   LOADTEST_PASSWORD="$PASS" python3 "$REPO/scripts/load_test.py" --base http://localhost:8205 --email load@example.com --model ok-model \
-    --levels 40,100 --rounds 2 --keep-going --yes 2>&1 | grep -E '^\[chat\]|^        |^준비|^chat |^전체' > "$LOGS/load-$2.log"
+    --levels 40,100 --rounds 2 --keep-going --yes 2>&1 | grep -E '^\[chat\]|^        |^ready|^chat |^RESULT' > "$LOGS/load-$2.log"
   echo "서버 로그의 QueuePool limit / Model not found 줄 수: $(docker logs "$2" 2>&1 | grep -cE 'QueuePool limit|Model not found')" >> "$LOGS/load-$2.log"
   sed "s/^/  $2: /" "$LOGS/load-$2.log" | tee -a "$SUMMARY"; rmc "$2"
 }
 load_ok() { # 새 버전: 단계 줄이 4개(40건·100건 × 2회)이고 전부 정상, 로그 줄 수 0
-  [ "$(grep -c '^\[chat\] 동시' "$1")" = 4 ] && grep -q '^전체: 전부 정상$' "$1" && grep -q '줄 수: 0$' "$1"
+  [ "$(grep -c '^\[chat\] concurrent' "$1")" = 4 ] && grep -q '^RESULT: ALL OK$' "$1" && grep -q '줄 수: 0$' "$1"
 }
 step_load() {
   note "load: 일반 사용자 동시 채팅 40건·100건 (DB 풀 기본값). 전부 200 이고 로그 줄 수가 0 이어야 한다"

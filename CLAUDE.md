@@ -12,7 +12,7 @@
 - **SSO 암호화(`utils/sso_client.py`의 `encrypt` / `decrypt` / `make_inst_code`)는 상대 시스템의 참조 구현을 그대로 옮긴 것이다. 표준 암호로 바꾸거나 식을 정리하지 말 것.** 고칠 일이 생기면 `backend/open_webui/test/test_sso_client.py`(참조 구현 사본과의 차등 테스트)부터 돌린다. (`CUSTOMIZATIONS_0.14.1-fix1.md` §2.8)
 - **업스트림 버전을 올릴 때는 새 마이그레이션이 열·테이블을 지우는지 먼저 볼 것.** 지워지는 것을 커스텀 코드가 읽고 있으면 기동은 되고 그 기능만 실행 중에 죽는다(0.14.1의 `auth.active` 삭제 → SSO·비밀번호 재설정). (`CUSTOMIZATIONS_0.14.1-fix1.md` "차기 버전 업그레이드 절차" 6)
 - **업스트림 라이선스 표시를 건드리지 말 것.** 0.13.x부터 `LICENSE covers this Open WebUI ... identifier` 주석이 붙은 문자열·UI(예: `'Open WebUI: Server Connection Error'`)는 번역·치환·삭제하지 않는다.
-- 코드에 추가하는 주석은 한글로 작성.
+- 코드에 추가하는 주석은 한글로 작성. (예외: `scripts/load_test.py`는 주석·출력까지 ASCII로만 쓴다 — 폐쇄망 서버로 손으로 옮기는 파일이라, 옮기는 중 인코딩이 바뀌면 한글이 든 파이썬 파일은 실행되지 않는다)
 - **이 저장소는 GitHub public이다. 사내 시스템 이름·API 주소·헤더 이름/값·기관 코드 같은 내부 식별자를 코드·주석·문서·compose·커밋 메시지 어디에도 넣지 말 것.** 연동 기능은 중립적인 이름(예: `HR_SYNC_*`)으로 만들고, 실제 값은 **배포 서버의 compose 환경변수로만** 주입한다. 저장소에는 빈 기본값과 설명만 남긴다.
 
 ## Docker 빌드 / 배포
