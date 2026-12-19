@@ -40,6 +40,7 @@ p.add_argument("--keep-going", action="store_true", help="실패가 나와도 �
 p.add_argument("--prompt", default="hi")
 p.add_argument("--max-tokens", type=int, default=8, help="chat 응답 길이 제한")
 p.add_argument("--timeout", type=float, default=150, help="요청 하나의 제한 시간(초)")
+p.add_argument("--recover-wait", type=int, default=300, help="실패 뒤 서버가 다시 정상이 되기를 기다리는 시간(초). 기본 300")
 p.add_argument("--insecure", action="store_true", help="https 인증서를 검사하지 않는다")
 p.add_argument("--yes", action="store_true", help="시작 전 확인을 건너뛴다")
 args = p.parse_args()
@@ -50,6 +51,8 @@ SCENARIOS = [s.strip() for s in args.scenarios.split(",") if s.strip()]
 KNOWN = ("chat", "models", "session", "chats", "open")
 CTX = ssl._create_unverified_context() if args.insecure else None
 TOKEN = os.environ.get("LOADTEST_TOKEN", "")
+SIGNIN_ERROR = ""
+PASSWORD = None  # --email 로 로그인한 경우에만 채워진다(토큰이 만료되면 다시 로그인하는 데 쓴다)
 
 
 def die(msg):
@@ -100,6 +103,27 @@ def run_scenario(name):
     return last[0], last[1], time.time() - t0
 
 
+def signin():
+    """--email 로 로그인해 TOKEN 을 바꾼다. 실패하면 None(이유는 SIGNIN_ERROR), 성공하면 응답(dict)."""
+    global TOKEN, SIGNIN_ERROR
+    st, text, _ = call("POST", "/api/v1/auths/signin", {"email": args.email, "password": PASSWORD}, timeout=60)
+    if st != 200:
+        SIGNIN_ERROR = "HTTP %s %s" % (st, text[:160])
+        return None
+    info = json.loads(text)
+    TOKEN = info["token"]
+    return info
+
+
+def probe(name):
+    """혼자 보낸 요청 한 번. 토큰이 만료돼 401 이면(시험이 토큰 수명보다 길어진 경우) 다시 로그인해 한 번 더 보낸다."""
+    st, text, took = run_scenario(name)
+    if st == 401 and PASSWORD and signin():
+        print("        (토큰이 만료돼 다시 로그인했다)")
+        st, text, took = run_scenario(name)
+    return st, text, took
+
+
 def classify(status, text):
     if 200 <= status < 300:
         return "정상"
@@ -130,12 +154,10 @@ if st != 200:
     die("서버에 닿지 않는다: %s/health → %s %s" % (BASE, st, text[:120]))
 
 if not TOKEN:
-    password = os.environ.get("LOADTEST_PASSWORD") or getpass.getpass("시험 계정 비밀번호: ")
-    st, text, _ = call("POST", "/api/v1/auths/signin", {"email": args.email, "password": password}, timeout=60)
-    if st != 200:
-        die("로그인 실패: HTTP %s %s" % (st, text[:160]))
-    info = json.loads(text)
-    TOKEN = info["token"]
+    PASSWORD = os.environ.get("LOADTEST_PASSWORD") or getpass.getpass("시험 계정 비밀번호: ")
+    info = signin()
+    if not info:
+        die("로그인 실패: " + SIGNIN_ERROR)
     # 어떻게 끝나든(정상 종료, 중간에 멈춤, Ctrl-C) 이 스크립트가 받은 토큰은 로그아웃으로 무효화하고 떠난다
     atexit.register(lambda: call("POST", "/api/v1/auths/signout", token=TOKEN, timeout=20))
     print("로그인: %s (role=%s)" % (args.email, info.get("role")))
@@ -155,7 +177,7 @@ if not args.yes:
 
 # ── 준비: 시나리오마다 혼자 보낸 요청이 되는지
 for s in SCENARIOS:
-    st, text, took = run_scenario(s)
+    st, text, took = probe(s)
     kind = classify(st, text)
     print("준비 [%s] 혼자 보낸 요청 → %s (%.1f초)%s" % (s, kind, took, "" if kind == "정상" else "  " + text[:160]))
     if kind != "정상":
@@ -168,11 +190,18 @@ for s in SCENARIOS:
 
 summary = []  # (시나리오, 단계, 종류별 건수, 최대 시간)
 stopped = False
+stuck = False
 for s in SCENARIOS:
     if stopped:
         break
     for K in LEVELS:
         for rd in range(args.rounds):
+            # 단계에 들어가기 전에 혼자 보낸 요청이 되는지 본다(토큰 만료면 여기서 다시 로그인된다)
+            st, text, _ = probe(s)
+            if classify(st, text) != "정상":
+                print("[%s] 동시 %3d건을 보내기 전에 혼자 보낸 요청이 실패했다: %s  %s" % (s, K, classify(st, text), text.strip()[:120]))
+                stuck = stopped = True
+                break
             barrier = threading.Barrier(K)
             out = [None] * K
 
@@ -200,11 +229,20 @@ for s in SCENARIOS:
             if ok < K:
                 # 서버가 다시 정상이 될 때까지 기다린다(다음 단계가 여파를 받지 않게, 그리고 멈출 때 서버를 정상으로 두고 떠나게)
                 t0 = time.time()
-                while time.time() - t0 < 300:
-                    st, text, _ = run_scenario(s)
+                recovered = False
+                while time.time() - t0 < args.recover_wait:
+                    st, text, _ = probe(s)
                     if classify(st, text) == "정상":
+                        recovered = True
                         break
                     time.sleep(3)
+                if not recovered:
+                    # 회복되지 않은 서버에 부하를 더 걸지 않는다(--keep-going 이어도 멈춘다)
+                    print("        !! %d초를 기다려도 혼자 보낸 요청이 정상으로 돌아오지 않았다 (마지막 응답: %s)" % (args.recover_wait, classify(st, text)))
+                    print("        !! 서버 상태를 확인할 것 — 풀리지 않으면 웹 컨테이너를 재기동해야 한다")
+                    stuck = True
+                    stopped = True
+                    break
                 print("        혼자 보낸 요청이 다시 정상이 되기까지 %.0f초" % (time.time() - t0))
                 if not args.keep_going:
                     print("        실패가 나와 여기서 멈춘다(끝까지 가려면 --keep-going)")
@@ -231,5 +269,8 @@ for s in SCENARIOS:
         print("%-8s 동시 %d건에서 처음 실패 — %s (최대 %.1f초)" % (s, first[1], what, first[3]))
     else:
         print("%-8s 동시 %d건까지 전부 정상 (최대 %.1f초)" % (s, rows[-1][1], max(r[3] for r in rows)))
+if stuck:
+    print("전체: !! 혼자 보낸 요청이 정상으로 돌아오지 않았다 — 지금 서버 상태를 확인할 것")
+    sys.exit(3)
 print("전체: " + ("!! 실패가 있었다" if failed else "전부 정상"))
 sys.exit(1 if failed else 0)

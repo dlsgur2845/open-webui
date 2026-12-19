@@ -521,7 +521,7 @@ grep -rl "localStorage\.token\|localStorage\.getItem('token')\|localStorage\.set
 3. API(`run.sh api`): 재로그인 시 이전 토큰 401, refresh 후 이전 토큰 401·새 토큰 200, signout 후 401, 무효 토큰 signout이 현재 세션을 끊지 않음, 비밀번호 정책 거부, `/api/config` features.
 4. **브라우저 시계 시프트(Playwright, `JWT_EXPIRES_IN=3m`)**: `Date`를 +180초/−180초 옮긴 브라우저로 로그인 → 세션 유지, 유휴 시 서버 시간 기준 만료 시점에 로그아웃, 수명 절반 경과 후 클릭 시 자동 갱신.
 5. 화면: 타이머가 화면별로 **맨 위에 하나만 보이는지**(큰 화면·좁은 창·모바일 × 채팅·워크스페이스·노트·설정 창·그 버전의 새 화면), SSO·비밀번호 재설정 화면.
-7. **동시 요청**(`run.sh load`): 일반 사용자 계정으로 채팅 40건·100건을 한꺼번에 보내 전부 응답이 오는지(기본 DB 풀 설정). 0.14.0에서는 40건에서 `Model not found`와 `QueuePool limit`이 났다. 풀 설정별 대조는 `scripts/verify/load_test_local.sh`, 이미 돌고 있는 서버에 거는 부하 테스트는 `scripts/load_test.py`(`scripts/verify/README.md` "부하 테스트").
+7. **동시 요청**(`run.sh load`): 일반 사용자 계정으로 채팅 40건·100건을 한꺼번에 보내 전부 응답이 오는지(기본 DB 풀 설정). 0.14.0에서는 40건에서 `Model not found`와 `QueuePool limit`이 났다. 이 단계와 운영 서버 부하 테스트는 같은 `scripts/load_test.py`를 쓴다. 풀 설정별 결과는 `scripts/verify/README.md` "부하 테스트".
 8. **관리자 낮춤의 HTTP 밖 경로**(`run.sh restrict`): 같은 DB 의 관리자용 웹·사용자용 웹에서 관리자 계정으로 남의 캔버스·아티팩트에 내장 도구와 웹소켓으로 접근 — 관리자용 웹에서는 되고 사용자용 웹에서는 전부 거절.
 9. **응답 도중 오류·파일 처리 실패**(`run.sh mask`): 실제 화면으로 대화를 보내 화면·토스트·웹소켓 프레임·저장된 대화에 원문이 없는지, 파일 상태에 고정 문구가 남는지.
 10. **토글의 모든 입구와 동의 창**(`run.sh uimisc`): 끈 서버에서 `#`·`@` 명령, 주소창 파라미터, 채널 캡처, 통화 카메라가 모두 막히는지. 설정 화면으로 바로 들어와도 동의 창이 맨 위에 뜨는지.

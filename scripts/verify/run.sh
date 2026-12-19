@@ -132,20 +132,32 @@ step_restrict() {
 
 load_one() { # load_one <이미지> <이름> <DB>
   rmc "$2"; psql_q "create database $3" postgres >/dev/null
-  docker run -d --name "$2" --network $NET -p 8205:8080 "${COMMON_ENV[@]}" -e ENABLE_PASSWORD_VALIDATION=false -e DATABASE_URL=postgresql://postgres:pw@$PG:5432/$3 "$1" >/dev/null; wait_http 8205
-  { py "$HERE/load_test.py" http://localhost:8205 40 2; py "$HERE/load_test.py" http://localhost:8205 100 2 | grep "K="; } > "$LOGS/load-$2.log"
+  docker run -d --name "$2" --network $NET -p 8205:8080 "${COMMON_ENV[@]}" -e ENABLE_PASSWORD_VALIDATION=false -e OPENAI_API_BASE_URL=http://owui-verify-llm:18082/v1 \
+    -e DATABASE_URL=postgresql://postgres:pw@$PG:5432/$3 "$1" >/dev/null; wait_http 8205
+  # 준비: 관리자, 모두에게 열린 모델, 일반 사용자 한 명. 부하는 운영에서 쓰는 것과 같은 scripts/load_test.py 로 건다
+  local t; t=$(signup_admin 8205); curl -s -o /dev/null "localhost:8205/api/models" -H "Authorization: Bearer $t"
+  curl -s -o /dev/null -X POST "localhost:8205/api/v1/models/create" -H "$J" -H "Authorization: Bearer $t" \
+    -d '{"id":"ok-model","name":"ok-model","meta":{},"params":{},"base_model_id":null,"is_active":true,"access_grants":[{"principal_type":"user","principal_id":"*","permission":"read"}]}'
+  add_user 8205 "$t" "Load" load@example.com
+  LOADTEST_PASSWORD="$PASS" python3 "$REPO/scripts/load_test.py" --base http://localhost:8205 --email load@example.com --model ok-model \
+    --levels 40,100 --rounds 2 --keep-going --yes 2>&1 | grep -E '^\[chat\]|^        |^준비|^chat |^전체' > "$LOGS/load-$2.log"
   echo "서버 로그의 QueuePool limit / Model not found 줄 수: $(docker logs "$2" 2>&1 | grep -cE 'QueuePool limit|Model not found')" >> "$LOGS/load-$2.log"
   sed "s/^/  $2: /" "$LOGS/load-$2.log" | tee -a "$SUMMARY"; rmc "$2"
 }
-load_ok() { # 새 버전: K= 줄이 4개이고 전부 status=200, 로그 줄 수 0
-  [ "$(grep -c '^K=' "$1")" = 4 ] && ! grep '^K=' "$1" | grep -qv 'status=200 ok' && grep -q '줄 수: 0$' "$1"
+load_ok() { # 새 버전: 단계 줄이 4개(40건·100건 × 2회)이고 전부 정상, 로그 줄 수 0
+  [ "$(grep -c '^\[chat\] 동시' "$1")" = 4 ] && grep -q '^전체: 전부 정상$' "$1" && grep -q '줄 수: 0$' "$1"
 }
 step_load() {
   note "load: 일반 사용자 동시 채팅 40건·100건 (DB 풀 기본값). 전부 200 이고 로그 줄 수가 0 이어야 한다"
-  pg_up; load_one "$NEW" owui-verify-load loadnew
+  pg_up
+  # 이 단계의 가짜 모델 서버는 같은 Docker 네트워크 안의 컨테이너로 띄운다(파이썬이 든 새 이미지를 빌려 쓴다).
+  # PC 의 가짜 서버를 host.docker.internal 로 부르면 Docker Desktop(Mac)에서 100건 가운데 몇 건이 35~70초 늦게 닿는 일이 있어 응답 시간을 믿을 수 없다
+  rmc owui-verify-llm; docker create --name owui-verify-llm --network $NET --entrypoint python3 "$NEW" /tmp/fake_llm.py >/dev/null
+  docker cp "$HERE/fake_llm.py" owui-verify-llm:/tmp/fake_llm.py >/dev/null; docker start owui-verify-llm >/dev/null; sleep 3
+  load_one "$NEW" owui-verify-load loadnew
   expect "load: 새 버전은 40건·100건 전부 200, 서버 로그의 QueuePool limit·Model not found 0줄" load_ok "$LOGS/load-owui-verify-load.log"
   if [ -n "$OLD" ]; then note "load: 대조 — 직전 버전에 같은 시험(0.14.0-fix1 은 여기서 30초 대기와 오류가 난다)"; load_one "$OLD" owui-verify-loadold loadold; fi
-  pg_down
+  rmc owui-verify-llm; pg_down
 }
 
 step_mask() {
